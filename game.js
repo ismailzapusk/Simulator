@@ -21,7 +21,7 @@ const NAMES = {
 };
 const ACH_BY_TAG = {first_cold:'first_cold', held_price:'held_price', no_discount:'no_discount', boundary:'boundary', returned:'returned', trust_back:'trust_back', contract:'contract', calm:'calm'};
 const GOAL = 100000, DAYS = 7, ADS_PRICE = 10000, SAVE = 'kp_sim_v2';
-const SV = {
+const SV = {cm: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
   ck1: '<svg viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l3.2 3.2L12 2.5"/></svg>',
   ck2: '<svg viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6.5l3.2 3.2L11 2.5M7.5 9.2l.5.5L15 2.5"/></svg>',
@@ -37,6 +37,7 @@ let C, M, S = null, busy = false, open = null, live = 0, audio;
 const g = () => S?.g || 'f';
 const fill = (s, ex = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => ex[k] ?? TOK[g()][k] ?? '');
 const ic = n => U(M.ic[g()][n] || M.ic.f[n]);
+const realMin = () => Math.floor((Date.now() - S.d0) / 60000) + (S.skew || 0);
 const day = () => Math.floor(S.min / 1440) + 1;
 const tod = () => S.min % 1440;
 const hhmm = m => String(Math.floor((m % 1440) / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -49,6 +50,7 @@ const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (
 function fresh() {
   S = {g: null, min: 9 * 60, money: 0, trust: 50, energy: 100, sales: 0, picks: [], ach: [], chats: {}, order: [], q: [], used: {}, names: [],
        contacted: {}, ref: false, refLeft: 0, adsTold: false, cold: 0, lost: 0, burn: 0, done: false, daily: [{m: 0, s: 0, l: 0}]};
+  { const d = new Date(); d.setHours(0, 0, 0, 0); S.rt = true; S.d0 = d.getTime(); S.skew = 0; S.min = realMin(); }
   addChat({id: 'mentor', type: 'mentor', name: 'Наставник', ava: '', pinned: true});
   addChat({id: 'ads', type: 'ads', name: 'Реклама', ava: '', pinned: true, muted: true});
   S.me = TGU ? {...TGU} : null;
@@ -70,7 +72,7 @@ const sit = id => C.situations.find(s => s.id === id);
 const niche = id => C.niches.find(n => n.id === id);
 function ex(c) { const n = niche(c.niche || S.niche0) || C.niches[0]; return {name: c.name, friend: c.friend || 'Амина', biz: n.biz, niche: n.title.toLowerCase(), pain: n.pain, flaw: n.flaw, wrongflaw: n.wrongflaw, loss: n.loss, thing: n.thing, who: fill(n.who), price: rub(n.budget), price_n: n.budget.toLocaleString('ru-RU')}; }
 const scale = (c, v) => v ? Math.round(v * niche(c.niche).budget / 25000 / 500) * 500 : 0;
-function schedule(at, fn, a = {}) { S.q.push({at, fn, a}); S.q.sort((x, y) => x.at - y.at); }
+function schedule(at, fn, a = {}) { if (S.rt && at % 1440 < 8 * 60 && !['gm', 'morning', 'cmt'].includes(fn)) at = at - at % 1440 + 8 * 60 + ri(10, 180); S.q.push({at, fn, a}); S.q.sort((x, y) => x.at - y.at); }
 
 /* ---------- сообщения ---------- */
 function say(id, list, o = {}) {
@@ -85,7 +87,7 @@ function say(id, list, o = {}) {
 function notify(c, m) {
   if (!m) return;
   const nt = $('notif');
-  nt.innerHTML = `<div class="app"><i></i>Симулятор продаж · сейчас</div><div class="bd"><img src="${avaSrc(c)}" alt=""><div><b>${esc(c.name)}</b><span>${esc(m.k === 'fwd' ? 'Разбор ответа' : m.t)}</span></div></div>`;
+  nt.innerHTML = `<div class="app"><i></i>Симулятор продаж · сейчас</div><div class="bd"><div><b>${esc(c.name)}</b><span>${esc(m.k === 'fwd' ? 'Разбор ответа' : m.t)}</span></div></div>`;
   nt.dataset.id = c.id; nt.classList.add('on'); beep(); buzz(50); try { TG && TG.HapticFeedback && TG.HapticFeedback.notificationOccurred('success'); } catch (e) {}
   clearTimeout(nt._t); nt._t = setTimeout(() => nt.classList.remove('on'), 3800);
 }
@@ -131,13 +133,14 @@ function bubble(m, last, isNew) {
   const nw = isNew ? ' new' : '';
   if (m.k === 'sys') return `<div class="sys${nw}">${esc(m.t)}</div>`;
   if (m.k === 'st') return `<img class="sticker${m.out ? ' out' : ''}${nw}" src="${stSrc(m.t)}" alt="Стикер">`;
-  if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${m.fw ? `<div class="fh">Переслано из ${esc(m.fw)}</div>` : ''}${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div></div>`;
+  if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${m.fw ? `<div class="fh">Переслано из ${esc(m.fw)}</div>` : ''}${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div>${m.re ? `<div class="rx">${Object.entries(m.re).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div>` : ''}${m.pid != null ? `<button class="cmb" data-pid="${m.pid}">${SV.cm || '💬'}<span>${cmLabel(m.pid)}</span>${(S.chan && S.chan.cm && (S.chan.cm[m.pid] || []).some(x => x.q && !x.ans)) ? '<i></i>' : ''}<b>›</b></button>` : m.k === 'post' && m.fw != null ? `<div class="cmb ro"><span>${cmLabel(null, m.t)}</span></div>` : ''}</div>`;
   if (m.k === 'fwd') return `<div class="msg fwd${last ? ' tl' : ''}${nw}"><div class="fh">Переслано от Наставник</div><span class="stars">${'★'.repeat(m.s)}${'☆'.repeat(3 - m.s)}</span> <b>${esc(m.h)}</b>${m.ch ? `\n<span style="color:var(--mute);font-size:14px">${esc(m.ch)}</span>` : ''}\n${esc(m.t)}${m.b ? `<blockquote class="cl">Сильнее было бы так:\n${esc(m.b)}</blockquote>` : ''}<span class="tm">${m.tm}</span></div>`;
   const out = m.k === 'out';
   return `<div class="msg ${out ? 'out' : 'in'}${last ? ' tl' : ''}${nw}">${esc(m.t)}${m.r ? `<span class="react">${m.r}</span>` : ''}<span class="tm">${m.tm}${out ? (m.read ? SV.ck2 : SV.ck1) : ''}</span></div>`;
 }
 function renderChat(id, skip = 0) {
   const c = S.chats[id]; let ms = c.msgs.slice(0, c.msgs.length - skip);
+  if (c.type === 'channel' && REAL[c.niche] && canNet() && (!LIVE[c.niche] || LIVE[c.niche] === 'wait') && !c._to) { $('msgs').innerHTML = bubble(ms[0], true) + '<div class="ldr"><i></i></div>'; return; }
   if (c.type === 'channel' && Array.isArray(LIVE[c.niche])) ms = [ms[0], ...LIVE[c.niche], ...ms.slice(1)];
   $('msgs').innerHTML = ms.map((m, i) => bubble(m, !ms[i + 1] || ms[i + 1].k !== m.k)).join('');
   $('msgs').scrollTop = 1e6;
@@ -175,7 +178,7 @@ function openChat(id) {
   const c = S.chats[id]; open = id; c.unread = 0; touch(id); save();
   $('cAva').src = avaSrc(c); $('cAva').className = c.type === 'ads' ? 'av c' : c.type === 'mentor' ? 'av m' : ''; $('cAva').style.cssText = 'width:46px;height:46px';
   $('cName').textContent = c.name; $('cStatus').textContent = status(c); $('cStatus').className = '';
-  doodle(c); pinbar(); renderChat(id); dock();
+  doodle(c); pinbar(); renderChat(id); dock(); if (id === 'mych') refreshReal();
   $('v-chat').classList.remove('off'); $('v-list').classList.add('under');
   try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
   $('notif').classList.remove('on');
@@ -207,22 +210,28 @@ function dock() {
   if (c.type === 'mentor' && !S.me) kb = '';
   else if (c.type === 'mentor') kb = !S.g ? `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="f">Я сестра 🧕</button><button class="c" data-b="m">Я брат 🧔</button></div></div>`
     : S.done ? `<div class="kb"><button class="c" data-b="res">🏁 Открыть итоги</button><button class="c" data-b="reset">🔄 Начать заново</button></div>`
-    : `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="stat">📊 Как я иду?</button><button class="c" data-b="how">🔍 Где клиенты?</button><button class="c" data-b="end">🏁 Итоги сейчас</button><button class="c" data-b="reset">🔄 Начать заново</button></div></div>`;
+    : `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="stat">📊 Как я иду?</button><button class="c" data-b="how">🔍 Где клиенты?</button><button class="c" data-b="end">🏁 Итоги сейчас</button><button class="c" data-b="reset">🔄 Начать заново</button>${S.rt ? '<button class="c" data-b="skip" style="grid-column:1/-1">⏩ Перемотать до следующего события</button>' : ''}</div></div>`;
   else if (c.type === 'mychannel' && (S.chan.pq || 0) < PACK.length) { const q = PACK[S.chan.pq || 0]; S.chan.pq = S.chan.pq || 0;
     kb = `<div class="kb"><div class="lb">Оформление канала ${S.chan.pq + 1} из ${PACK.length}. ${q[0]}</div>${q[1].map((o, i) => `<button data-k="${i}">${esc(fill(o.replace('{me}', S.me ? S.me.name : 'Я')))}</button>`).join('')}</div>`; }
+  else if (c.type === 'mychannel' && S.chan.askLink) kb = `<div class="kb"><div class="lb">Вставь ссылку на свой открытый канал, например t.me/my_channel. Посты загрузятся сюда как черновик, и подписчики начнут их комментировать</div><button class="c" data-p="link">‹ Назад к темам</button></div>`;
   else if (c.type === 'mychannel') { const n = (S.chan.pd[day()] || 0), dn = S.chan.done || {};
     const btn = t => `<button data-p="${t[0]}">${dn[t[0]] ? '✓ ' : ''}${t[2]}</button>`;
     kb = n >= 2 ? `<div class="kb"><div class="lb">Сегодня уже ${n} поста. Новый пост можно завтра 🙂</div><button class="c" data-p="check">🔍 Проверь свой канал</button></div>` : !S.chan.more
-      ? `<div class="kb"><div class="lb">Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><button class="c" data-p="check">🔍 Проверь свой канал</button></div>`
+      ? `<div class="kb"><div class="lb">Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="check">🔍 Проверь канал</button><button class="c" data-p="link">${S.chan.real ? '🔗 Сменить канал' : '🔗 Мой настоящий канал'}</button></div></div>`
       : `<div class="kb"><div class="lb">Темы для постов</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="more">‹ Золотая девятка</button>${TOPICS.filter(t => !t[1]).map(btn).join('')}</div></div>`; }
-  else if (c.type === 'ads' && S.g) kb = `<div class="kb"><button class="c" data-b="ads">🚀 Запустить рекламу за ${rub(ADS_PRICE)}</button></div>`;
+  else if (c.type === 'ads' && S.g) { const a = S.ad || {st: 0}, B = (arr, f) => arr.map((x, i) => `<button data-a="${i}"${f ? f(x) : ''}>${esc(x)}</button>`).join('');
+    kb = !a.st || a.st === 5 ? (a.st === 5 ? '' : `<div class="kb"><button class="c" data-a="start">🚀 Создать рекламу</button></div>`)
+      : a.st === 1 ? `<div class="kb"><div class="lb">Где показывать</div>${AD.pl.map((p, i) => `<button data-a="${i}"><b>${p[1]}</b><br><small>${p[2]}</small></button>`).join('')}</div>`
+      : a.st === 2 ? `<div class="kb"><div class="lb">${a.pl === 'seed' ? 'Канал для посева' : 'Аудитория'}</div>${B(AD.tg[a.pl].map(t => t[0] + (a.pl === 'seed' ? ' · ' + rub(t[1]) : ' · CPM ' + rub(t[1]))))}</div>`
+      : a.st === 3 ? `<div class="kb"><div class="lb">Бюджет. Баланс ${rub(S.money)}</div><div class="row3">${B(AD.b.map(rub))}</div></div>`
+      : `<div class="kb"><div class="lb">Текст объявления</div>${B(AD.cr.map(x => x[0]))}</div>`; }
   else if (c.pend && !busy) {
     const s = sit(c.pend.sid), opts = shuffle(s.answers);
     c._opts = opts;
     kb = `<div class="kb"><div class="lb">Черновики. Выбери или напиши свой ответ</div>${opts.map((a, k) => `<button data-o="${k}">${esc(fill(a.text, ex(c)))}</button>`).join('')}</div>`;
   }
-  const canType = (c.type === 'client' && c.pend && !busy) || (c.type === 'mentor' && !S.me);
-  b.innerHTML = kb + `<div class="ibar"><div class="fld pillb"><button class="ib" id="emoB" aria-label="Эмодзи">${SV.smile}</button><textarea id="ta" rows="1" placeholder="${c.type === 'mentor' && !S.me ? 'Твое имя' : 'Сообщение'}" aria-label="Сообщение" ${canType ? '' : 'readonly'}></textarea><button class="ib" id="clipB" aria-label="Прикрепить">${SV.clip}</button></div><button class="mic" id="mic" aria-label="Отправить">${SV.mic}</button></div>`;
+  const canType = (c.type === 'client' && c.pend && !busy) || (c.type === 'mentor' && !S.me) || (c.type === 'mychannel' && S.chan.askLink);
+  b.innerHTML = kb + `<div class="ibar"><div class="fld pillb"><button class="ib" id="emoB" aria-label="Эмодзи">${SV.smile}</button><textarea id="ta" rows="1" placeholder="${c.type === 'mentor' && !S.me ? 'Твое имя' : c.type === 'mychannel' && S.chan.askLink ? 't.me/имя_канала' : 'Сообщение'}" aria-label="Сообщение" ${canType ? '' : 'readonly'}></textarea><button class="ib" id="clipB" aria-label="Прикрепить">${SV.clip}</button></div><button class="mic" id="mic" aria-label="Отправить">${SV.mic}</button></div>`;
   $('emoB').onclick = emoPanel; $('clipB').onclick = clipMenu;
   $('ta').onclick = () => { if ($('ta').readOnly) toast(c.type === 'client' ? 'Клиент еще не ответил. Подожди или займись другими чатами' : c.type === 'mentor' || c.type === 'ads' ? 'Это бот. Пользуйся кнопками выше' : c.type === 'mychannel' ? 'Выбери, какой пост опубликовать' : ''); };
   pad();
@@ -239,6 +248,8 @@ function dock() {
       setSend(true); return;
     }
     if (x.dataset.k != null) return packStep(+x.dataset.k);
+    if (x.dataset.a != null) return adStep(x.dataset.a);
+    if (x.dataset.p === 'link') { S.chan.askLink = !S.chan.askLink; return dock(); }
     if (x.dataset.p === 'check') return checkChan();
     if (x.dataset.p === 'more') { S.chan.more = !S.chan.more; return dock(); }
     if (x.dataset.p) return post(x.dataset.p);
@@ -246,6 +257,7 @@ function dock() {
   });
   mic.onclick = () => {
     if (!canType) return toast('Голосовые в симуляторе недоступны. Пиши текстом');
+    if (c.type === 'mychannel') return connectReal(ta.value);
     if (c.type === 'mentor') { const v = ta.value.trim().replace(/\s+/g, ' ').slice(0, 30); if (v.length < 2) return toast('Напиши имя'); return setName(v); }
     clearInterval(typer);
     if (chosen) return answer(c.id, chosen);
@@ -303,7 +315,9 @@ const EV = {
   pity() { if (S.done) return; const c = newClientChat('pity'); S.pityChat = c.id; single(c.id, pickSit('pity')); },
   stage({id}) { if (S.chats[id]) deliver(id); },
   cons({id, tag}) { const s = C.situations.find(x => x.slot === 'consequence' && x.trigger === tag); if (s && S.chats[id]) single(id, s); },
-  trouble({id}) { if (S.chats[id] && !S.chats[id].pend) single(id, pickSit('hard')); },
+  trouble({id}) { if (!S.chats[id] || S.chats[id].pend) return; let s; for (let i = 0; i < 6 && (!s || s.id === 'hard_comments'); i++) s = pickSit('hard'); if (s.id !== 'hard_comments') single(id, s); },
+  gm({d}) { say('mentor', [{k: 'sys', t: `День ${d}`}, {k: 'in', t: `Доброе утро ☀️ Силы восстановились до ${S.energy}%.`}], {quiet: true}); },
+  morning() { if (S.done) return; if (S.ref) for (let i = 0; i < ri(1, 2); i++) schedule(S.min + ri(30, 600), 'ref'); if (S.chan) schedule(S.min + ri(60, 500), 'sub'); },
   nudge() { if (S.cold === 0) say('mentor', [{k: 'in', t: 'Пока никто не пишет? Так и бывает в начале 🙂 Нажми поиск сверху в списке чатов, найди каналы бизнесов и напиши владельцам. Посмотри их посты, чтобы понять, что у них не так.'}]); },
   help() { if (S.done || S.sales) return; say('mentor', [{k: 'in', t: 'Вижу, что пока не получается продать 🤍 Я рассказал о тебе одной знакомой, у нее свой бизнес. Скоро напишет, постарайся не упустить.'}]); schedule(S.min + ri(30, 90), 'ref'); },
   tip() { say('mentor', [{k: 'in', t: rnd(['Совет дня. Отвечай быстро, особенно людям из рекламы. Первые минуты самые горячие 🔥', 'Совет дня. Перед ценой всегда покажи пользу. Цена без ценности почти всегда «дорого».', 'Совет дня. Помогать можно, но давай бесплатный материал, а не свое личное время 🤍'])}]); }
@@ -370,7 +384,7 @@ async function answer(id, a, own) {
     } else if (d.i + 1 < d.seq.length) { d.i++; schedule(S.min + ri(25, 90) * niche(c.niche).speed, 'stage', {id}); }
     else { d.done = 'lost'; S.lost++; D.l++; say(id, [{k: 'sys', t: 'Клиент сказал «я подумаю» и пропал'}]); }
   }
-  if (S.money >= ADS_PRICE && !S.adsTold) { S.adsTold = true; say('ads', [{k: 'in', t: `Ваш баланс ${rub(S.money)}. Можно запустить рекламу в Телеграме за ${rub(ADS_PRICE)} и получать заявки от новых людей 🚀`}]); }
+  if (S.money >= ADS_PRICE && !S.adsTold) { S.adsTold = true; say('ads', [{k: 'in', t: `Ваш баланс ${rub(S.money)}. Можно настроить рекламу в Телеграме и получать заявки от новых людей 🚀 Бюджет от ${rub(AD.b[0])}`}]); }
   await waitLive();
   busy = false;
   advance(20);
@@ -398,10 +412,14 @@ function award(k) {
 }
 
 /* ---------- время ---------- */
-function advance(mins) {
+function advance(mins, clock) {
   if (!S.g || S.done) return;
-  S.min += mins;
+  if (S.rt && !clock) mins = 0;
+  let cross = false;
+  if (S.rt && mins > 0) { const end = (Math.floor(S.min / 1440) + 1) * 1440; if (S.min + mins >= end) { mins = end - 1 - S.min; cross = true; } }
+  S.min += Math.max(0, mins);
   Object.values(S.chats).forEach(c => {
+    if (S.rt && tod() < 9 * 60) return;
     if (c.type === 'client' && c.pend && c.pend.single && c.id !== open && S.min - c.pend.at > 480) {
       c.pend = null; S.trust = Math.max(0, S.trust - 5); say(c.id, [{k: 'sys', t: fill('Ты так и не ответил{pa}. Человек обиделся')}], {quiet: true});
     }
@@ -412,8 +430,19 @@ function advance(mins) {
     }
   });
   while (S.q.length && S.q[0].at <= S.min) { const e = S.q.shift(); EV[e.fn] && EV[e.fn](e.a); }
-  if (tod() >= 21 * 60 || S.energy <= 0) endDay();
+  if (S.rt ? (cross || S.energy <= 0) : (tod() >= 21 * 60 || S.energy <= 0)) endDay();
   save(); if (open) pinbar(); renderList();
+}
+function clockTick() {
+  if (!S || !S.g || S.done || !S.rt || busy || live) return;
+  for (let i = 0; i < 20 && !S.done; i++) { const t = realMin(); if (t <= S.min) break; advance(Math.min(t - S.min, 180), true); }
+}
+function skipTime() {
+  if (!S.rt || S.done) return;
+  const busyChat = Object.values(S.chats).find(c => c.pend);
+  if (busyChat) return toast('Сначала ответь ' + busyChat.name + '. Клиент ждет');
+  const nx = S.q.length ? S.q[0].at : (Math.floor(S.min / 1440) + 1) * 1440 + 9 * 60, tgt = Math.max(nx, S.min) - realMin();
+  if (tgt > 0) S.skew = (S.skew || 0) + tgt + 1; clockTick(); toast('Время перемотано · ' + now());
 }
 function endDay() {
   const d = day(), D = S.daily[d - 1] || {m: 0, s: 0, l: 0}, tired = S.energy <= 0;
@@ -424,15 +453,18 @@ function endDay() {
   const tip = {rescuer: 'Сегодня ты много отдавал{pa} бесплатно. Завтра попробуй давать материал, а не свое время.', shy: 'Сегодня часто уступал{pa}. Завтра называй цену спокойно и один раз.', pushy: 'Сегодня было много давления. Завтра больше вопросов и меньше уговоров.', silent: 'Сегодня ты часто молчал{pa}. Завтра отвечай быстро и договаривайся о следующем шаге.', offended: 'Сегодня было много обид. Завтра воспринимай вопросы клиента как просьбу объяснить.'}[worst] || 'Хороший день. Так держать 🤍';
   say('mentor', [{k: 'in', t: fill(`${tired ? 'Силы закончились, день пришлось закончить раньше 😮‍💨\n\n' : ''}День ${d} закончен 🌙\nЗаработано сегодня ${rub(D.m)}, продаж ${D.s}, потеряно клиентов ${D.l}.\nВсего ${rub(S.money)} из ${rub(GOAL)}.\n\n${tip}`)}]);
   if (d >= DAYS) { S.done = true; S.min = (d - 1) * 1440 + 21 * 60; say('mentor', [{k: 'in', t: `${S.me ? S.me.name + ', неделя' : 'Неделя'} закончилась! Нажми «Открыть итоги» внизу 👇`}]); save(); if (open === 'mentor') dock(); return; }
-  S.min = d * 1440 + 9 * 60; S.energy = Math.min(100, Math.max(S.energy, 0) + 45);
+  S.min = S.rt && !tired ? d * 1440 : d * 1440 + 9 * 60; S.energy = Math.min(100, Math.max(S.energy, 0) + 45);
   if (S.sales === 0 && !S.helped && d >= 1) { S.helped = true; schedule(S.min + ri(60, 180), 'help'); }
   S.daily[d] = {m: 0, s: 0, l: 0};
   while (S.q.length && S.q[0].at <= S.min) { const e = S.q.shift(); EV[e.fn] && EV[e.fn](e.a); }
-  say('mentor', [{k: 'sys', t: `День ${d + 1}`}, {k: 'in', t: `Доброе утро ☀️ Силы восстановились до ${S.energy}%.`}], {quiet: true});
+  if (S.rt) schedule(d * 1440 + 9 * 60, 'gm', {d: d + 1}); else say('mentor', [{k: 'sys', t: `День ${d + 1}`}, {k: 'in', t: `Доброе утро ☀️ Силы восстановились до ${S.energy}%.`}], {quiet: true});
   if (d + 1 === 3) schedule(S.min + ri(60, 300), 'tip');
+  schedule(d * 1440 + 9 * 60 + 5, 'morning');
 }
+setInterval(clockTick, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(clockTick, 300); });
 setInterval(() => {
-  if (!S || !S.g || S.done || busy || live || document.hidden) return;
+  if (!S || !S.g || S.done || busy || live || document.hidden || S.rt) return;
   const t = Date.now();
   if (Object.values(S.chats).some(c => c.pend && (c.id === open || !c.pend.rt || t - c.pend.rt < 60000))) return;
   advance(20);
@@ -524,7 +556,10 @@ function post(k) {
   if (S.energy < 12) return toast('Нет сил на пост. Отдохни до завтра 🙂');
   ch.pd[d] = (ch.pd[d] || 0) + 1; S.energy -= 8; ch.done = ch.done || {}; ch.done[k] = (ch.done[k] || 0) + 1;
   const pm = .6 + packGood() * .1, repeat = ch.done[k] > 1, grow = Math.round((ri(4, 14) + t[3] * 3) * (repeat ? .5 : 1) * pm); ch.subs += grow; ch.warm += repeat ? 1 : t[3];
-  say('mych', [{k: 'post', ch: 'Мой канал', t: '«' + t[2] + '»\n' + fill(t[5]), v: Math.round(ch.subs * (ch.vr = Math.min(.45, .08 + packGood() * .035 + Math.min(.12, Object.keys(ch.done).length * .01) + Math.random() * .05))), alb: []}]);
+  const pv = Math.round(ch.subs * (ch.vr = Math.min(.45, .08 + packGood() * .035 + Math.min(.12, Object.keys(ch.done).length * .01) + Math.random() * .05))), pid = ch.np = (ch.np || 0) + 1;
+  say('mych', [{k: 'post', pid, ch: S.chats.mych.name, t: '«' + t[2] + '»\n' + fill(t[5]), v: pv, alb: [], re: fakeRe(t[2] + pid, pv)}]);
+  planComments(pid, k === 'product');
+  if (k === 'product' && ch.warm < 5) { const un = ri(2, 6); ch.subs = Math.max(0, ch.subs - un); setTimeout(() => toast(`−${un} отписались после продающего поста`), 2600); }
   const gold = TOPICS.filter(x => x[1] && x[0] !== 'product' && ch.done[x[0]]).length;
   let leads = 0;
   if (k === 'product' && ch.prodAfter == null) ch.prodAfter = gold;
@@ -544,20 +579,22 @@ function bot(b) {
     say('mentor', [{k: 'out', t: b === 'f' ? 'Я сестра 🧕' : 'Я брат 🧔', read: true},
       {k: 'in', t: fill('Отлично! Ты специалист по продвижению в Телеграме.\n\nЦена твоей работы зависит от бизнеса. Маленький магазин или мастер заплатит около 10 000 ₽, школа или эксперт 20 000 ₽ до 30 000 ₽, недвижимость и хадж туры до 50 000 ₽. Но чем крупнее бизнес, тем дольше и сложнее разговор.')},
       {k: 'in', t: 'И у каждой ниши свои возражения 🙂 Школы думают сезонами, магазины считают наценку, фонды просят бесплатно, недвижимость решает неделями.'},
-      {k: 'in', t: fill(`Задача на ${DAYS} дней: заработать ${rub(GOAL)} и не выгореть 💪\n\n1. Найди клиентов сам{pa}. Нажми поиск в списке чатов, открой каналы бизнесов, посмотри посты и напиши администратору.\n2. После первой продажи тебя начнут рекомендовать.\n3. Когда заработаешь ${rub(ADS_PRICE)}, сможешь запустить рекламу в боте «Реклама».\n\nДеньги, доверие и силы видны в закрепе сверху. Я буду присылать разборы твоих ответов. Удачи, бисмиллях!`)}], {quiet: true});
-    say('ads', [{k: 'in', t: `Здесь запускается реклама в Телеграме. Стоимость ${rub(ADS_PRICE)}. Кнопка заработает, когда на балансе будет достаточно денег.`}], {quiet: true}); S.chats.ads.unread = 0;
+      {k: 'in', t: fill(`Задача на ${DAYS} дней: заработать ${rub(GOAL)} и не выгореть 💪\n\n1. Найди клиентов сам{pa}. Нажми поиск в списке чатов, открой каналы бизнесов, посмотри посты и напиши администратору.\n2. После первой продажи тебя начнут рекомендовать.\n3. Когда заработаешь ${rub(ADS_PRICE)}, сможешь запустить рекламу в боте «Реклама».\n\nВремя в игре идет как в жизни. Клиенты пишут в течение дня и ждут ответа несколько часов, ночью все спят. Если ждать не хочется, у меня есть кнопка «Перемотать».\n\nДеньги, доверие и силы видны в закрепе сверху. Я буду присылать разборы твоих ответов. Удачи, бисмиллях!`)}], {quiet: true});
+    say('ads', [{k: 'in', t: `Здесь настраивается реклама в Телеграме. Выбираешь, где показывать, кому, бюджет и текст. Бюджет от ${rub(AD.b[0])}.`}], {quiet: true}); S.chats.ads.unread = 0;
     schedule(11 * 60 + 30, 'nudge'); schedule(1440 + 12 * 60 + 20, 'pity');
     setTimeout(() => { pinbar(); dock(); }, 300); return;
   }
   if (b === 'stat') return say('mentor', [{k: 'out', t: '📊 Как я иду?', read: true}, {k: 'in', t: `День ${day()} из ${DAYS}, ${now()}.\nЗаработано ${rub(S.money)} из ${rub(GOAL)}.\nПродаж ${S.sales}, потеряно клиентов ${S.lost}.\nДоверие ${S.trust}%, силы ${S.energy}%.\nСильных ответов ${S.picks.filter(p => p.best).length} из ${S.picks.length}.`}]);
   if (b === 'how') return say('mentor', [{k: 'out', t: '🔍 Где клиенты?', read: true}, {k: 'in', t: fill(`Сейчас у тебя открыто: поиск каналов${S.ref ? ', рекомендации' : ''}${S.adsOn ? ', реклама' : ''}.\n${!S.ref ? 'Рекомендации откроются после первой продажи.\n' : ''}${S.money < ADS_PRICE && !S.adsOn ? `Реклама откроется, когда заработаешь ${rub(ADS_PRICE)}.` : 'Можешь запустить рекламу в боте «Реклама».'}`)}]);
   if (b === 'end') return showResult();
+  if (b === 'skip') return skipTime();
   if (b === 'res') return showResult();
   if (b === 'reset') {
     if (!S._resetAsk) { S._resetAsk = true; return say('mentor', [{k: 'in', t: 'Точно начать заново? Все чаты и деньги удалятся. Нажми «Начать заново» еще раз.'}]); }
     try { localStorage.removeItem(SAVE); } catch (e) {} fresh(); closeChat(); document.documentElement.classList.remove('m'); renderList(); return;
   }
-  if (b === 'ads') {
+  if (b === 'ads') return adStep('start');
+  if (b === 'ads_old') {
     if (S.money < ADS_PRICE) return say('ads', [{k: 'out', t: '🚀 Запустить рекламу', read: true}, {k: 'in', t: `Недостаточно средств. Ваш баланс ${rub(S.money)}, нужно ${rub(ADS_PRICE)}.`}]);
     S.money -= ADS_PRICE; S.adsOn = true; (S.daily[day() - 1] || {}).m -= ADS_PRICE;
     say('ads', [{k: 'out', t: '🚀 Запустить рекламу', read: true}, {k: 'in', t: `Реклама запущена ✅ Списано ${rub(ADS_PRICE)}.\nЗаявки начнут приходить в ближайшие часы и завтра.`}]);
@@ -567,30 +604,152 @@ function bot(b) {
 }
 /* ---------- живые посты реальных каналов (только визуал) ---------- */
 const LIVE_API = 'https://gihmmltajamjstqfcoin.supabase.co/functions/v1/tg-posts';
-// ниша: [канал, фото показывать 1/0]. 0 там, где в постах часто бывают фото людей
+// только каналы с мусульманской аудиторией. [канал, показывать фото 1/0]
 const REAL = {arabic: ['markaz_al_hidaya', 1], tajweed: ['tadjved', 1], fiqh: ['fiqhacademy', 1], sira: ['prorokmuhammad', 1], muslim_school: ['muslim_school_online', 1], kindergarten: ['young_muslim_center', 1], hafiz: ['maqraa_naim', 1],
-  english: ['open_eng', 0], ege: ['school_smitup', 0], kids_online: ['adele_school', 1], marketplaces: ['marketplace_biz', 1], china: ['in_chinabro', 1], avito: ['avitoprosto', 0], relations: ['islam_semua', 1], women_coach: ['sestram', 0], sales_mentor: ['belochkinanastassia', 0], nutrition: ['equilibrium_sp', 0],
-  hijabs: ['am1na_hijab', 0], abayas: ['bazovayaodejda', 0], kamis: ['mens_tylish_clothes', 1], kids_clothes: ['cherry_kids_tr', 1], perfume: ['asiyabantik2', 1], books: ['mahmudiya', 1], cosmetics: ['biobeauty_mineralife', 0], honey: ['borovsk_honey', 1], meat: ['ferma_nkl', 1],
-  hajj: ['manasiktrevel', 1], halal_travel: ['visahijra', 1], confectioner: ['jake_cake_krsk', 1], catering: ['mamadu_pekarnya', 1], freelance: ['frwork3', 1], lawyer: ['gkhlaw', 1], hijama: ['lechenieposunneonlain', 0], fitness: ['missmuslima', 0], driving: ['driveschool76', 0], auto: ['tataravtopodbor', 1], cargo: ['alibiz5_info', 1],
-  kids_center: ['vunderkindpro', 1], atelier: ['munibaaru', 0], handmade: ['vyazhem', 1], renovation: ['remont_kvartir_msk', 1], interior: ['karandash_design', 1], furniture: ['mebelmarket_m', 1],
-  resale: ['realtor_petrov', 1], newbuild: ['kvartiranewspb', 1], rent: ['lvngrm_msk', 1], country: ['tochka_dom', 1], commercial: ['sybarenda', 1], installment: ['agentgavrilova', 1], invest: ['nurfinance', 1], charity: ['kolos_rahma', 1], mosque: ['islam4umma', 1]};
+  english: ['al_taj_school_man', 1], kids_online: ['adele_school', 1], marketplaces: ['islamzagamaev', 0], sales_mentor: ['dnevnikislamaa', 0], relations: ['islam_semua', 1], women_coach: ['sestram', 0], fitness: ['missmuslima', 0],
+  hijabs: ['am1na_hijab', 0], abayas: ['bazovayaodejda', 0], atelier: ['munibaaru', 0], perfume: ['asiyabantik2', 1], books: ['mahmudiya', 1], honey: ['marbisano', 0],
+  hajj: ['manasiktrevel', 1], halal_travel: ['visahijra', 1], hijama: ['lechenieposunneonlain', 0], catering: ['mamadu_pekarnya', 0], installment: ['muslimdesk', 0], invest: ['nurfinance', 1], charity: ['kolos_rahma', 1], mosque: ['islam4umma', 1]};
+const HARAM = /алкогол|вино|вина\b|пиво|коньяк|водк|виски|свинин|бекон|казино|ставк[аи] на|букмекер|18\+|секс|интим|гороскоп|таро|эзотер|ипотек|кредит|займ|лотере|мухомор/i;
 const LIVE = {};
+try { const z = JSON.parse(localStorage.getItem('kp_live') || '{}'); Object.keys(z).forEach(k => { if (Date.now() - z[k].t < 2 * 3600e3) LIVE[k] = z[k].p; }); } catch (e) {}
 const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const canNet = () => /^https?:/.test(location.protocol);
+function livePosts(d, nid, photos, own) {
+  const out = []; let last = '';
+  d.posts.filter(p => !HARAM.test(p.text)).slice(own ? -5 : -4).forEach(p => {
+    const dt = new Date(p.date), lbl = isNaN(dt) ? '' : dt.getDate() + ' ' + MON[dt.getMonth()];
+    if (lbl && lbl !== last) { out.push({k: 'sys', t: lbl}); last = lbl; }
+    const ph = photos ? p.photos : [], t = p.text.length > 600 ? p.text.slice(0, 600) + '…' : p.text;
+    out.push({k: 'post', rid: p.id, ch: own ? d.title : niche(nid).biz, fw: own ? '' : d.title, t: t || '📷', v: p.views || '', tm: isNaN(dt) ? '' : String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0'),
+      img: ph.length === 1 ? ph[0] : '', alb: ph.length > 1 ? ph : null, re: fakeRe(p.text, parseViews(p.views))});
+  });
+  return out;
+}
+const parseViews = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 300 : /K/i.test(v) ? n * 1000 : /M/i.test(v) ? n * 1e6 : n; };
+function fakeRe(t, views) { const h = hash(String(t || 'x')), base = Math.max(3, Math.round(views * (.02 + (h % 7) / 200))); const e = ['👍', '❤️', '🔥', '🤲', '😍'], r = {}; [0, 1, 2].forEach(i => { const k = e[(h + i * 3) % e.length]; r[k] = (r[k] || 0) + Math.max(1, Math.round(base / (i + 1.4))); }); return r; }
 function loadLive(nid, cb) {
-  const r = REAL[nid]; if (!r || LIVE[nid] || !/^https?:/.test(location.protocol)) return;
+  const r = REAL[nid]; if (!r || LIVE[nid] || !canNet()) return;
   LIVE[nid] = 'wait';
   fetch(LIVE_API + '?c=' + r[0]).then(x => x.json()).then(d => {
-    if (!d || !d.posts || !d.posts.length) { LIVE[nid] = 'none'; return; }
-    const out = []; let last = '';
-    d.posts.slice(-4).forEach(p => {
-      const dt = new Date(p.date), lbl = isNaN(dt) ? '' : dt.getDate() + ' ' + MON[dt.getMonth()];
-      if (lbl && lbl !== last) { out.push({k: 'sys', t: lbl}); last = lbl; }
-      const ph = r[1] ? p.photos : [], t = p.text.length > 600 ? p.text.slice(0, 600) + '…' : p.text;
-      out.push({k: 'post', ch: niche(nid).biz, fw: d.title, t: t || '📷', v: p.views || '', tm: isNaN(dt) ? '' : String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0'),
-        img: ph.length === 1 ? ph[0] : '', alb: ph.length > 1 ? ph : null});
+    if (!d || !d.posts || !d.posts.length) { LIVE[nid] = 'none'; cb && cb(); return; }
+    LIVE[nid] = livePosts(d, nid, r[1]);
+    try { const z = JSON.parse(localStorage.getItem('kp_live') || '{}'); z[nid] = {t: Date.now(), p: LIVE[nid]}; localStorage.setItem('kp_live', JSON.stringify(z)); } catch (e) {}
+    cb && cb();
+  }).catch(() => { LIVE[nid] = 'none'; cb && cb(); });
+}
+let prefetched = false;
+function prefetchLive() { if (prefetched || !canNet()) return; prefetched = true; Object.keys(REAL).forEach((k, i) => setTimeout(() => loadLive(k), 400 + i * 250)); }
+
+/* ---------- комментарии в своем канале ---------- */
+const CMN = {f: ['Амина', 'Зарема', 'Патимат', 'Хадижат', 'Марьям', 'Сафия', 'Альфия', 'Лейла', 'Аиша', 'Мадина', 'Зульфия', 'Хава'], m: ['Ахмад', 'Ислам', 'Рустам', 'Магомед', 'Ильдар', 'Тимур', 'Шамиль', 'Адам', 'Юсуф', 'Карим', 'Салих', 'Мурад']};
+const CMC = ['#e17076', '#7bc862', '#e5a64e', '#65aadd', '#a695e7', '#ee7aae', '#6ec9cb', '#faa774'];
+const CM_GOOD = ['БаракаЛлаху фикум, очень полезно 🤍', 'Сохраню себе', 'Очень вовремя, как раз думаю об этом', 'Машаллах, прям про меня', 'Полезно, спасибо 🤍', '🔥🔥🔥', 'А можно подробнее про второй пункт?', 'Жду продолжения'];
+const CM_Q = [['Сколько стоят ваши услуги?', 'price'], ['Вы берете клиентов из нашей ниши? У меня магазин', 'niche'], ['А можно с вами созвониться и обсудить мой канал?', 'call']];
+const CM_TROLL = ['Опять реклама 🙄', 'Это все и так знают', 'А результаты где? Одни слова'];
+const cmLabel = (pid, t) => { if (pid == null) { const n = 2 + hash(String(t || 'x')) % 40; return n + ' ' + plural(n, 'комментарий', 'комментария', 'комментариев'); } const n = ((S.chan && S.chan.cm && S.chan.cm[pid]) || []).length; return n ? n + ' ' + plural(n, 'комментарий', 'комментария', 'комментариев') : 'Прокомментировать'; };
+const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const d = n % 10; return n > 10 && n < 20 ? c : d > 1 && d < 5 ? b : d === 1 ? a : c; };
+function planComments(pid, prod) {
+  const ch = S.chan; ch.cm = ch.cm || {}; ch.cm[pid] = ch.cm[pid] || [];
+  const n = Math.min(6, 1 + Math.round(ch.subs / 120) + ri(0, 2));
+  for (let i = 0; i < n; i++) {
+    const r = Math.random(), kind = prod && i === 0 && ch.warm >= 3 ? 'q' : r < .16 + Math.min(.14, ch.warm * .01) ? 'q' : r < .24 ? 'troll' : 'good';
+    schedule(S.min + ri(8, 90) + i * ri(15, 60), 'cmt', {pid, kind});
+  }
+}
+EV.cmt = ({pid, kind}) => {
+  if (!S.chan) return; const ch = S.chan, list = (ch.cm = ch.cm || {})[pid] = ch.cm[pid] || [];
+  const nm = rnd(CMN[g() || 'f']), c = {n: nm, col: CMC[hash(String(nm)) % CMC.length], tm: now()};
+  if (kind === 'q') { const q = rnd(CM_Q); c.t = q[0]; c.q = q[1]; } else if (kind === 'troll') { c.t = rnd(CM_TROLL); c.troll = 1; } else c.t = rnd(CM_GOOD);
+  list.push(c); ch.cmNew = (ch.cmNew || 0) + 1;
+  if (c.q || c.troll) { S.chats.mych.unread = (S.chats.mych.unread || 0) + 1; notify({id: 'mych', name: 'Комментарий в канале'}, {k: 'in', t: c.n + ': ' + c.t}); }
+  if (open === 'mych') renderChat('mych'); if (cmOpen === pid) renderCm(); save(); renderList();
+};
+let cmOpen = null;
+function openCm(pid) {
+  cmOpen = +pid; const v = $('v-cm'); v.classList.remove('off'); $('v-chat').classList.add('under'); renderCm();
+}
+function closeCm() { cmOpen = null; $('v-cm').classList.add('off'); $('v-chat').classList.remove('under'); if (open === 'mych') renderChat('mych'); }
+function renderCm() {
+  const ch = S.chan, list = (ch.cm && ch.cm[cmOpen]) || [], p = S.chats.mych.msgs.find(m => m.pid === cmOpen);
+  $('cmTitle').textContent = list.length ? list.length + ' ' + plural(list.length, 'комментарий', 'комментария', 'комментариев') : 'Комментарии';
+  $('cmMsgs').innerHTML = (p ? bubble({...p, pid: null}, true) : '') + '<div class="sys">Начало обсуждения</div>' +
+    (list.map((c, i) => `<div class="cmrow"><span class="cav" style="background:${c.col}">${esc(c.n[0])}</span><div class="msg in tl"><b class="cn" style="color:${c.col}">${esc(c.n)}</b>${esc(c.t)}<span class="tm">${c.tm}</span></div></div>` +
+      (c.ans ? `<div class="msg out tl"><div class="rq" style="border-color:${c.col}"><b style="color:${c.col}">${esc(c.n)}</b>${esc(c.t.slice(0, 40))}</div>${esc(c.ans)}<span class="tm">${c.tm}</span></div>` : '')).join('') || '<div class="sys">Пока нет комментариев</div>');
+
+  const i = list.findIndex(c => (c.q || c.troll) && !c.ans), c = list[i];
+  let kb = '';
+  if (c) {
+    const o = c.troll ? [['Спасибо, что пишете честно 🤍 Здесь в основном польза, о своих услугах пишу редко', 1], ['Не нравится, можете отписаться', 0]]
+      : c.q === 'price' ? [[fill('Написал{pa} вам в личку 🤍 Там удобнее рассказать, что входит'), 1], ['Цена от 20 000 ₽, пишите', 0]]
+      : [[fill('Да, с радостью! Написал{pa} вам в личку, обсудим 🤍'), 1], ['Да, берем всех. Пишите в лс', 0]];
+    kb = `<div class="kb"><div class="lb">Ответь на комментарий ${esc(c.n)}</div>${o.map((x, k) => `<button data-c="${k}">${esc(x[0])}</button>`).join('')}</div>`;
+    $('cmBot').innerHTML = kb;
+    $('cmBot').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const x = o[+b.dataset.c]; c.ans = x[0];
+      if (c.troll) { if (!x[1]) { const lost = ri(3, 8); ch.subs = Math.max(0, ch.subs - lost); toast(`−${lost} подписчиков. Грубость в комментариях видят все`); S.trust = Math.max(0, S.trust - 3); } else { S.trust = Math.min(100, S.trust + 2); toast('Спокойный ответ. Подписчики это видят 👍'); } }
+      else if (x[1]) { schedule(S.min + ri(5, 30), 'sub'); toast('Человек ждет тебя в личке 🔥'); }
+      else { setTimeout(() => say('mentor', [{k: 'in', t: c.q === 'price' ? 'Цену в комментариях лучше не писать. Человек видит сумму без ценности и уходит молча. Переводи в личку и там сначала спроси о его задаче 🤍' : 'Ответ «берем всех» звучит как конвейер. Лучше пригласить в личку и там узнать нишу и задачу.'}]), 800); }
+      advance(5); save(); renderCm();
     });
-    LIVE[nid] = out; cb && cb();
-  }).catch(() => { LIVE[nid] = 'none'; });
+  } else $('cmBot').innerHTML = `<div class="ibar"><div class="fld pillb"><textarea rows="1" placeholder="Комментарий" readonly></textarea></div></div>`;
+  setTimeout(() => { $('cmMsgs').style.paddingBottom = ($('cmBot').offsetHeight + 14) + 'px'; $('cmMsgs').scrollTop = 1e6; }, 30);
+}
+
+/* ---------- подключить свой реальный канал ---------- */
+function connectReal(v) {
+  const u = v.trim().replace(/^@|^https?:\/\/t\.me\/(s\/)?/i, '').split(/[/?]/)[0];
+  if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return toast('Пришли ссылку вида t.me/имя_канала');
+  if (!canNet()) return toast('Подключение работает в Телеграме');
+  toast('Загружаю канал…');
+  fetch(LIVE_API + '?c=' + u).then(x => x.json()).then(d => {
+    if (!d || !d.posts) return toast('Канал не найден. Он должен быть открытым');
+    const ch = S.chan, c = S.chats.mych;
+    ch.real = {u, title: d.title}; c.name = d.title; if (d.avatar) c.ava = d.avatar;
+    const sb = parseViews(d.subs || '0'); if (sb) ch.subs = Math.max(ch.subs, Math.round(sb));
+    ch.askLink = false;
+    const posts = livePosts(d, null, 1, true);
+    say('mych', [{k: 'sys', t: 'Подключен твой канал. Это черновик, в Телеграме ничего не меняется'}, ...posts.map(p => { if (p.k === 'post') { p.pid = ch.np = (ch.np || 0) + 1; p.real = 1; } return p; })], {quiet: true});
+    posts.filter(p => p.pid).forEach(p => planComments(p.pid, false));
+    $('cName').textContent = c.name; $('cAva').src = c.ava; $('cStatus').textContent = status(c); dock(); save(); renderList();
+  }).catch(() => toast('Не получилось загрузить. Попробуй позже'));
+}
+function refreshReal() {
+  const ch = S.chan; if (!ch || !ch.real || !canNet() || ch._rf) return; ch._rf = 1;
+  fetch(LIVE_API + '?c=' + ch.real.u).then(x => x.json()).then(d => { const map = {}; (d.posts || []).forEach(p => map[p.id] = p.photos);
+    S.chats.mych.msgs.forEach(m => { if (m.rid && map[m.rid]) { const ph = map[m.rid]; m.img = ph.length === 1 ? ph[0] : ''; m.alb = ph.length > 1 ? ph : null; } }); if (d.avatar) S.chats.mych.ava = d.avatar; if (open === 'mych') renderChat('mych'); }).catch(() => {});
+}
+
+/* ---------- реклама: настройка как в Telegram Ads ---------- */
+const AD = {
+  pl: [['tgch', 'Telegram Ads по каналам', 'Показ в выбранных каналах. Точно, но дороже'], ['tgtop', 'Telegram Ads по темам', 'Показ во всех каналах темы. Дешевле, но шире'], ['seed', 'Посев у блогера', 'Пост в чужом канале за фиксированную цену']],
+  tg: {tgch: [['Каналы мусульманских предпринимателей', 380, 1], ['Каналы про SMM и маркетинг', 300, .35], ['Каналы с юмором и мемами', 90, .08]],
+       tgtop: [['Тема «Бизнес и стартапы»', 160, .5], ['Тема «Образование»', 140, .3], ['Тема «Юмор и развлечения»', 70, .05]],
+       seed: [['Канал мусульманки о бизнесе. 8 000 подписчиков, охват 2 500', 6000, 1, 2500], ['Канал мемов. 120 000 подписчиков, охват 20 000', 15000, .05, 20000], ['Канал знакомств для никаха. 30 000 подписчиков, охват 6 000', 8000, .1, 6000]]},
+  cr: [['Веду Телеграм каналы для мусульманских бизнесов. Посты, оформление и заявки без харама. Разбор канала бесплатно, пишите', 1.4, 1], ['🔥ЗАРАБОТАЙ 1 000 000 С ТЕЛЕГРАМОМ!!! ГАРАНТИЯ 100%🔥', 2, 0], ['Привет! Я SMM специалист. Подписывайтесь на мой канал', .5, 1]],
+  b: [5000, 10000, 20000]
+};
+function adStep(k) { const r = adStep0(k); if (open === 'ads') dock(); return r; }
+function adStep0(k) {
+  const a = S.ad = S.ad || {st: 0}, out = t => ({k: 'out', t, read: true});
+  if (k === 'start') { if (S.money < AD.b[0]) return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: `Минимальный бюджет ${rub(AD.b[0])}. Сейчас на балансе ${rub(S.money)}.`}]); a.st = 1; return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: 'Шаг 1 из 4. Где показывать рекламу?'}]); }
+  if (a.st === 1) { a.pl = AD.pl[+k][0]; a.st = 2; return say('ads', [out(AD.pl[+k][1]), {k: 'in', t: a.pl === 'seed' ? 'Шаг 2 из 4. В каком канале купить пост?' : 'Шаг 2 из 4. Кому показывать? Чем точнее аудитория, тем дороже показы, но тем больше заявок.'}]); }
+  if (a.st === 2) { a.tg = +k; const t = AD.tg[a.pl][a.tg]; if (a.pl === 'seed') { if (S.money < t[1]) return toast(`Нужно ${rub(t[1])}`); a.b = t[1]; a.st = 4; return say('ads', [out(t[0]), {k: 'in', t: `Цена поста ${rub(t[1])}. Шаг 4 из 4. Какой текст отправить админу?`}]); }
+    a.st = 3; return say('ads', [out(t[0]), {k: 'in', t: `Цена за 1000 показов (CPM) здесь около ${rub(t[1])}. Шаг 3 из 4. Какой бюджет?`}]); }
+  if (a.st === 3) { const b = AD.b[+k]; if (S.money < b) return toast(`Не хватает денег. Баланс ${rub(S.money)}`); a.b = b; a.st = 4; return say('ads', [out(rub(b)), {k: 'in', t: `Шаг 4 из 4. Выбери текст объявления. В Telegram Ads до 160 знаков, без капса и обещаний дохода.`}]); }
+  if (a.st === 4) { const cr = AD.cr[+k]; a.cr = +k;
+    say('ads', [out(cr[0]), {k: 'in', t: a.pl === 'seed' ? 'Отправлено админу канала. Ждем ответ…' : 'Объявление отправлено на модерацию ⏳'}]); a.st = 5;
+    setTimeout(() => {
+      if (!cr[2] && a.pl !== 'seed') { a.st = 4; setTimeout(() => open === 'ads' && dock(), 100); return say('ads', [{k: 'in', t: '❌ Модерация отклонила объявление.\nПричина: текст заглавными буквами и обещание дохода с гарантией. Такое в Telegram Ads не пропускают. Деньги не списаны. Выбери другой текст.'}]); }
+      const t = AD.tg[a.pl][a.tg], seed = a.pl === 'seed';
+      const imps = seed ? t[3] : Math.round(a.b / t[1] * 1000), ctr = (seed ? (cr[2] ? 4 : 1.5) * (cr[1] > 1 ? 1 : .5) : cr[1] * (.5 + t[2] / 2)) / 100;
+      const clicks = Math.round(imps * ctr), leads = Math.min(8, Math.round(clicks * (seed ? .05 : .012) * t[2] * (cr[1] < 1 ? .6 : 1)));
+      S.money -= a.b; S.adsOn = true; (S.daily[day() - 1] || {}).m -= a.b; S.adSpent = (S.adSpent || 0) + a.b;
+      for (let i = 0; i < leads; i++) schedule(S.min + ri(30, 200) + i * ri(60, 240), 'ads');
+      say('ads', [{k: 'in', t: `✅ ${seed ? 'Пост вышел' : 'Объявление одобрено и запущено'}. Списано ${rub(a.b)}.\n\n📊 Статистика\nПоказы ${imps.toLocaleString('ru-RU')}\n${seed ? '' : `CPM ${rub(t[1])}\n`}Переходы ${clicks} · CTR ${(ctr * 100).toFixed(1)}%\nОжидаемые заявки ${leads}${leads ? `\nЦена заявки около ${rub(Math.round(a.b / leads))}` : ''}`},
+        {k: 'in', t: leads >= 3 ? 'Хорошая связка 👍 Аудитория и текст попали в цель. Отвечай людям быстро, первые минуты самые горячие.' : t[2] < .3 ? 'Показы дешевые, но это не твоя аудитория. Им не нужен специалист по Телеграму, поэтому заявок почти нет. Дешевый показ не значит дешевый клиент.' : 'Текст без пользы и без призыва, поэтому мало переходов. Пиши, кому ты помогаешь и что человек получит, и добавь призыв написать.'}]);
+      a.st = 0; pinbar(); save(); if (open === 'ads') dock();
+    }, 1600);
+  }
 }
 function openChannel(nid) {
   const n = niche(nid), id = 'ch_' + nid;
@@ -616,7 +775,8 @@ function openChannel(nid) {
   $('cName').textContent = c.name; $('cStatus').textContent = status(c);
   $('pinbar').style.display = 'none'; $('msgs').classList.add('nopin');
   doodle(S.chats[id]); renderChat(id); dock();
-  loadLive(nid, () => { if (open === id) renderChat(id); });
+  c._to = false; loadLive(nid, () => { if (open === id) renderChat(id); });
+  if (REAL[nid] && !Array.isArray(LIVE[nid])) setTimeout(() => { c._to = true; if (open === id) renderChat(id); }, 4500);
   $('v-chat').classList.remove('off'); $('v-list').classList.add('under');
   try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
 }
@@ -803,10 +963,12 @@ function doodle(c) {
 }
 function bind() {
   $('list').onclick = e => { const r = e.target.closest('.row'); if (!r) return; if (r.dataset.ch) return openChannel(r.dataset.ch); openChat(r.dataset.id); };
-  $('srchB').onclick = () => { searching = !searching; $('lhead').classList.toggle('s', searching); if (searching) $('srch').focus(); else $('srch').value = ''; renderList(); };
+  $('srchB').onclick = () => { prefetchLive(); searching = !searching; $('lhead').classList.toggle('s', searching); if (searching) $('srch').focus(); else $('srch').value = ''; renderList(); };
   $('fab').onclick = () => { if (!S.g) return openChat('mentor'); searching = true; $('lhead').classList.add('s'); $('srch').focus(); renderList(); };
   $('srch').oninput = () => { searching = true; renderList(); };
-  $('srch').onfocus = () => { searching = true; renderList(); };
+  $('srch').onfocus = () => { searching = true; prefetchLive(); renderList(); };
+  $('msgs').addEventListener('click', e => { const b = e.target.closest('.cmb'); if (!b) return; if (b.dataset.pid) openCm(b.dataset.pid); else toast('Комментарии в чужих каналах только для чтения'); });
+  $('cmBack').onclick = closeCm;
   $('srch').onblur = () => { if (!$('srch').value.trim()) { searching = false; setTimeout(renderList, 150); } };
   $('bbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.b;
     if (k === 'set') return drawer(); if (k === 'prof') return showResult();
@@ -828,7 +990,7 @@ const TG = window.Telegram && window.Telegram.WebApp;
 const tu = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
 const TGU = tu ? {name: tu.first_name || 'Друг', last: tu.last_name || '', username: tu.username || '', photo: tu.photo_url || '', id: tu.id} : null;
 const fitTG = () => { try { const a = (TG.safeAreaInset && TG.safeAreaInset.top) || 0, b = (TG.contentSafeAreaInset && TG.contentSafeAreaInset.top) || 0; if (a || b) document.documentElement.style.setProperty('--sat', (a + b) + 'px'); } catch (e) {} };
-if (TG) { try { TG.BackButton && TG.BackButton.onClick(() => { const rv = $('v-res'); if (rv && !rv.classList.contains('off')) { rv.classList.add('off'); if (!open) TG.BackButton.hide(); return; } if (open) closeChat(); }); TG.enableClosingConfirmation && TG.enableClosingConfirmation(); TG.disableVerticalSwipes && TG.disableVerticalSwipes(); fitTG(); TG.onEvent && (TG.onEvent('safeAreaChanged', fitTG), TG.onEvent('contentSafeAreaChanged', fitTG), TG.onEvent('fullscreenChanged', fitTG)); } catch (e) {} }
+if (TG) { try { TG.BackButton && TG.BackButton.onClick(() => { if (cmOpen != null) return closeCm(); const rv = $('v-res'); if (rv && !rv.classList.contains('off')) { rv.classList.add('off'); if (!open) TG.BackButton.hide(); return; } if (open) closeChat(); }); TG.enableClosingConfirmation && TG.enableClosingConfirmation(); TG.disableVerticalSwipes && TG.disableVerticalSwipes(); fitTG(); TG.onEvent && (TG.onEvent('safeAreaChanged', fitTG), TG.onEvent('contentSafeAreaChanged', fitTG), TG.onEvent('fullscreenChanged', fitTG)); } catch (e) {} }
 if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor && TG.setHeaderColor('bg_color'); document.documentElement.dataset.theme = TG.colorScheme === 'dark' ? 'dark' : 'light'; } catch (e) {} }
 const pack = n => fetch('packs/' + n + '.json').then(r => r.json()).then(d => Object.assign(P, d)).catch(() => {});
 Promise.all([fetch('content.json').then(r => r.json()), fetch('man.json').then(r => r.json()), ...['core1', 'core2', 'core3', 'core4', 'core5', 'core6', 'core7'].map(pack)]).then(([c, m]) => {
