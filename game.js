@@ -1,7 +1,7 @@
 {
 const $ = id => document.getElementById(id);
 const P = {};
-const U = f => P[f] || ('assets/' + f);
+const U = f => P[f] || (/^https?:/.test(f) ? f : 'assets/' + f);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = a => a[Math.floor(Math.random() * a.length)];
@@ -131,13 +131,14 @@ function bubble(m, last, isNew) {
   const nw = isNew ? ' new' : '';
   if (m.k === 'sys') return `<div class="sys${nw}">${esc(m.t)}</div>`;
   if (m.k === 'st') return `<img class="sticker${m.out ? ' out' : ''}${nw}" src="${stSrc(m.t)}" alt="Стикер">`;
-  if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div></div>`;
+  if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${m.fw ? `<div class="fh">Переслано из ${esc(m.fw)}</div>` : ''}${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div></div>`;
   if (m.k === 'fwd') return `<div class="msg fwd${last ? ' tl' : ''}${nw}"><div class="fh">Переслано от Наставник</div><span class="stars">${'★'.repeat(m.s)}${'☆'.repeat(3 - m.s)}</span> <b>${esc(m.h)}</b>${m.ch ? `\n<span style="color:var(--mute);font-size:14px">${esc(m.ch)}</span>` : ''}\n${esc(m.t)}${m.b ? `<blockquote class="cl">Сильнее было бы так:\n${esc(m.b)}</blockquote>` : ''}<span class="tm">${m.tm}</span></div>`;
   const out = m.k === 'out';
   return `<div class="msg ${out ? 'out' : 'in'}${last ? ' tl' : ''}${nw}">${esc(m.t)}${m.r ? `<span class="react">${m.r}</span>` : ''}<span class="tm">${m.tm}${out ? (m.read ? SV.ck2 : SV.ck1) : ''}</span></div>`;
 }
 function renderChat(id, skip = 0) {
-  const c = S.chats[id], ms = c.msgs.slice(0, c.msgs.length - skip);
+  const c = S.chats[id]; let ms = c.msgs.slice(0, c.msgs.length - skip);
+  if (c.type === 'channel' && Array.isArray(LIVE[c.niche])) ms = [ms[0], ...LIVE[c.niche], ...ms.slice(1)];
   $('msgs').innerHTML = ms.map((m, i) => bubble(m, !ms[i + 1] || ms[i + 1].k !== m.k)).join('');
   $('msgs').scrollTop = 1e6;
 }
@@ -564,6 +565,33 @@ function bot(b) {
     pinbar();
   }
 }
+/* ---------- живые посты реальных каналов (только визуал) ---------- */
+const LIVE_API = 'https://gihmmltajamjstqfcoin.supabase.co/functions/v1/tg-posts';
+// ниша: [канал, фото показывать 1/0]. 0 там, где в постах часто бывают фото людей
+const REAL = {arabic: ['markaz_al_hidaya', 1], tajweed: ['tadjved', 1], fiqh: ['fiqhacademy', 1], sira: ['prorokmuhammad', 1], muslim_school: ['muslim_school_online', 1], kindergarten: ['young_muslim_center', 1], hafiz: ['maqraa_naim', 1],
+  english: ['open_eng', 0], ege: ['school_smitup', 0], kids_online: ['adele_school', 1], marketplaces: ['marketplace_biz', 1], china: ['in_chinabro', 1], avito: ['avitoprosto', 0], relations: ['islam_semua', 1], women_coach: ['sestram', 0], sales_mentor: ['belochkinanastassia', 0], nutrition: ['equilibrium_sp', 0],
+  hijabs: ['am1na_hijab', 0], abayas: ['bazovayaodejda', 0], kamis: ['mens_tylish_clothes', 1], kids_clothes: ['cherry_kids_tr', 1], perfume: ['asiyabantik2', 1], books: ['mahmudiya', 1], cosmetics: ['biobeauty_mineralife', 0], honey: ['borovsk_honey', 1], meat: ['ferma_nkl', 1],
+  hajj: ['manasiktrevel', 1], halal_travel: ['visahijra', 1], confectioner: ['jake_cake_krsk', 1], catering: ['mamadu_pekarnya', 1], freelance: ['frwork3', 1], lawyer: ['gkhlaw', 1], hijama: ['lechenieposunneonlain', 0], fitness: ['missmuslima', 0], driving: ['driveschool76', 0], auto: ['tataravtopodbor', 1], cargo: ['alibiz5_info', 1],
+  kids_center: ['vunderkindpro', 1], atelier: ['munibaaru', 0], handmade: ['vyazhem', 1], renovation: ['remont_kvartir_msk', 1], interior: ['karandash_design', 1], furniture: ['mebelmarket_m', 1],
+  resale: ['realtor_petrov', 1], newbuild: ['kvartiranewspb', 1], rent: ['lvngrm_msk', 1], country: ['tochka_dom', 1], commercial: ['sybarenda', 1], installment: ['agentgavrilova', 1], invest: ['nurfinance', 1], charity: ['kolos_rahma', 1], mosque: ['islam4umma', 1]};
+const LIVE = {};
+const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+function loadLive(nid, cb) {
+  const r = REAL[nid]; if (!r || LIVE[nid] || !/^https?:/.test(location.protocol)) return;
+  LIVE[nid] = 'wait';
+  fetch(LIVE_API + '?c=' + r[0]).then(x => x.json()).then(d => {
+    if (!d || !d.posts || !d.posts.length) { LIVE[nid] = 'none'; return; }
+    const out = []; let last = '';
+    d.posts.slice(-4).forEach(p => {
+      const dt = new Date(p.date), lbl = isNaN(dt) ? '' : dt.getDate() + ' ' + MON[dt.getMonth()];
+      if (lbl && lbl !== last) { out.push({k: 'sys', t: lbl}); last = lbl; }
+      const ph = r[1] ? p.photos : [], t = p.text.length > 600 ? p.text.slice(0, 600) + '…' : p.text;
+      out.push({k: 'post', ch: niche(nid).biz, fw: d.title, t: t || '📷', v: p.views || '', tm: isNaN(dt) ? '' : String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0'),
+        img: ph.length === 1 ? ph[0] : '', alb: ph.length > 1 ? ph : null});
+    });
+    LIVE[nid] = out; cb && cb();
+  }).catch(() => { LIVE[nid] = 'none'; });
+}
 function openChannel(nid) {
   const n = niche(nid), id = 'ch_' + nid;
   if (!S.chats[id]) {
@@ -588,6 +616,7 @@ function openChannel(nid) {
   $('cName').textContent = c.name; $('cStatus').textContent = status(c);
   $('pinbar').style.display = 'none'; $('msgs').classList.add('nopin');
   doodle(S.chats[id]); renderChat(id); dock();
+  loadLive(nid, () => { if (open === id) renderChat(id); });
   $('v-chat').classList.remove('off'); $('v-list').classList.add('under');
   try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
 }
