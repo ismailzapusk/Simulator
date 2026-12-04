@@ -795,6 +795,8 @@ if (location.hash === '#debug') window.__sim = {adv: m => advance(m), st: () => 
 const TG = window.Telegram && window.Telegram.WebApp;
 const tu = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
 const TGU = tu ? {name: tu.first_name || 'Друг', last: tu.last_name || '', username: tu.username || '', photo: tu.photo_url || '', id: tu.id} : null;
+const fitTG = () => { try { const a = (TG.safeAreaInset && TG.safeAreaInset.top) || 0, b = (TG.contentSafeAreaInset && TG.contentSafeAreaInset.top) || 0; if (a || b) document.documentElement.style.setProperty('--sat', (a + b) + 'px'); } catch (e) {} };
+if (TG) { try { TG.disableVerticalSwipes && TG.disableVerticalSwipes(); fitTG(); TG.onEvent && (TG.onEvent('safeAreaChanged', fitTG), TG.onEvent('contentSafeAreaChanged', fitTG), TG.onEvent('fullscreenChanged', fitTG)); } catch (e) {} }
 if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor && TG.setHeaderColor('bg_color'); document.documentElement.dataset.theme = TG.colorScheme === 'dark' ? 'dark' : 'light'; } catch (e) {} }
 const pack = n => fetch('packs/' + n + '.json').then(r => r.json()).then(d => Object.assign(P, d)).catch(() => {});
 Promise.all([fetch('content.json').then(r => r.json()), fetch('man.json').then(r => r.json()), ...['core1', 'core2', 'core3', 'core4', 'core5', 'core6', 'core7'].map(pack)]).then(([c, m]) => {
