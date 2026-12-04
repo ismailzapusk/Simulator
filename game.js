@@ -219,12 +219,12 @@ function dock() {
     kb = n >= 2 ? `<div class="kb"><div class="lb">Сегодня уже ${n} поста. Новый пост можно завтра 🙂</div><button class="c" data-p="check">🔍 Проверь свой канал</button></div>` : !S.chan.more
       ? `<div class="kb"><div class="lb">Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="check">🔍 Проверь канал</button><button class="c" data-p="link">${S.chan.real ? '🔗 Сменить канал' : '🔗 Мой настоящий канал'}</button></div></div>`
       : `<div class="kb"><div class="lb">Темы для постов</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="more">‹ Золотая девятка</button>${TOPICS.filter(t => !t[1]).map(btn).join('')}</div></div>`; }
-  else if (c.type === 'ads' && S.g) { const a = S.ad || {st: 0}, B = (arr, f) => arr.map((x, i) => `<button data-a="${i}"${f ? f(x) : ''}>${esc(x)}</button>`).join('');
-    kb = !a.st || a.st === 5 ? (a.st === 5 ? '' : `<div class="kb"><button class="c" data-a="start">🚀 Создать рекламу</button></div>`)
+  else if (c.type === 'ads' && S.g) { if (S.ad && S.ad.st > 1 && !['tg', 'seed'].includes(S.ad.pl)) S.ad = {st: 0}; const a = S.ad || {st: 0};
+    kb = !a.st ? `<div class="kb"><button class="c" data-a="start">🚀 Создать рекламу</button></div>` : a.st === 5 ? ''
       : a.st === 1 ? `<div class="kb"><div class="lb">Где показывать</div>${AD.pl.map((p, i) => `<button data-a="${i}"><b>${p[1]}</b><br><small>${p[2]}</small></button>`).join('')}</div>`
-      : a.st === 2 ? `<div class="kb"><div class="lb">${a.pl === 'seed' ? 'Канал для посева' : 'Аудитория'}</div>${B(AD.tg[a.pl].map(t => t[0] + (a.pl === 'seed' ? ' · ' + rub(t[1]) : ' · CPM ' + rub(t[1]))))}</div>`
-      : a.st === 3 ? `<div class="kb"><div class="lb">Бюджет. Баланс ${rub(S.money)}</div><div class="row3">${B(AD.b.map(rub))}</div></div>`
-      : `<div class="kb"><div class="lb">Текст объявления</div>${B(AD.cr.map(x => x[0]))}</div>`; }
+      : a.st === 2 ? `<div class="kb"><div class="lb">${a.pl === 'seed' ? 'Канал для поста' : 'Аудитория'}</div>${AD.aud[a.pl].map((x, i) => `<button data-a="${i}">${esc(x[0])}</button>`).join('')}</div>`
+      : a.st === 3 ? `<div class="kb"><div class="lb">Бюджет. Баланс ${rub(S.money)}</div><div class="row3">${AD.b.map((x, i) => `<button data-a="${i}">${rub(x)}</button>`).join('')}</div></div>`
+      : `<div class="kb"><div class="lb">Текст объявления для «${esc(a.aud[0])}»</div>${shuffleIdx(AD.cr.length, a).map(i => `<button data-a="${i}">${esc(AD.cr[i][1])}</button>`).join('')}</div>`; }
   else if (c.pend && !busy) {
     const s = sit(c.pend.sid), opts = shuffle(s.answers);
     c._opts = opts;
@@ -720,33 +720,52 @@ function refreshReal() {
 }
 
 /* ---------- реклама: настройка как в Telegram Ads ---------- */
+// аудитории: [название, ключ текста]. Тексты по правилам Telegram Ads: до 160 знаков, 1 эмодзи максимум, без «ты», без призывов «жми», без капса, гарантий и обещаний дохода
 const AD = {
-  pl: [['tgch', 'Telegram Ads по каналам', 'Показ в выбранных каналах. Точно, но дороже'], ['tgtop', 'Telegram Ads по темам', 'Показ во всех каналах темы. Дешевле, но шире'], ['seed', 'Посев у блогера', 'Пост в чужом канале за фиксированную цену']],
-  tg: {tgch: [['Каналы мусульманских предпринимателей', 380, 1], ['Каналы про SMM и маркетинг', 300, .35], ['Каналы с юмором и мемами', 90, .08]],
-       tgtop: [['Тема «Бизнес и стартапы»', 160, .5], ['Тема «Образование»', 140, .3], ['Тема «Юмор и развлечения»', 70, .05]],
-       seed: [['Канал мусульманки о бизнесе. 8 000 подписчиков, охват 2 500', 6000, 1, 2500], ['Канал мемов. 120 000 подписчиков, охват 20 000', 15000, .05, 20000], ['Канал знакомств для никаха. 30 000 подписчиков, охват 6 000', 8000, .1, 6000]]},
-  cr: [['Веду Телеграм каналы для мусульманских бизнесов. Посты, оформление и заявки без харама. Разбор канала бесплатно, пишите', 1.4, 1], ['🔥ЗАРАБОТАЙ 1 000 000 С ТЕЛЕГРАМОМ!!! ГАРАНТИЯ 100%🔥', 2, 0], ['Привет! Я SMM специалист. Подписывайтесь на мой канал', .5, 1]],
+  pl: [['tg', 'Telegram Ads в каналах', 'Объявление показывается внизу постов в выбранных каналах'], ['seed', 'Посев у блогера', 'Пост в канале, где уже сидит нужная аудитория']],
+  aud: {tg: [['Каналы исламских школ и курсов', 'edu'], ['Каналы магазинов хиджабов и абай', 'shop'], ['Каналы мусульманских экспертов и наставников', 'exp']],
+        seed: [['Канал о бизнесе для мусульманок и мусульман', 'exp'], ['Канал для владельцев исламских школ', 'edu'], ['Канал селлеров исламской одежды', 'shop']]},
+  cr: [
+    ['edu', 'Набор в группы застрял после пробного урока? Причина часто в канале школы, а не в цене. Бесплатный разбор канала для исламских школ'],
+    ['shop', 'Абаи и хиджабы лежат на складе, а в канале только лайки? Покупать мешает оформление. Бесплатный разбор канала для мусульманских магазинов'],
+    ['exp', 'Полезные посты есть, а заявок в личке нет? Три ошибки в канале эксперта мешают продажам. Бесплатный разбор канала для мусульманских экспертов'],
+    ['caps', '🔥ЗАРАБОТАЙТЕ 1 000 000 С ТЕЛЕГРАМОМ!!! ГАРАНТИЯ РЕЗУЛЬТАТА🔥'],
+    ['imp', 'Жми на кнопку и подписывайся на мой канал! Там все про продвижение'],
+    ['vague', 'SMM специалист. Веду каналы для всех ниш недорого']
+  ],
+  why: {
+    caps: 'Модерация отклонила. Капс, два эмодзи, обещание дохода и слово «гарантия». В Telegram Ads такое не пропускают никогда.',
+    imp: 'Модерация отклонила. Обращение на «ты» и призыв «жми, подписывайся» запрещены. Объявление должно звучать спокойно, как обычный текст.',
+    vague: 'Такой текст не зацепит никого. Нет боли, непонятно для кого и что человек получит. «Для всех ниш» значит ни для кого.'
+  },
   b: [5000, 10000, 20000]
 };
+const shuffleIdx = (n, a) => a.ord && a.ord.length === n ? a.ord : (a.ord = [...Array(n).keys()].sort(() => Math.random() - .5));
+const adMent = t => say('ads', [{k: 'in', t: '🧑‍🏫 ' + t}]);
 function adStep(k) { const r = adStep0(k); if (open === 'ads') dock(); return r; }
 function adStep0(k) {
+  if (S.ad && S.ad.st && !['tg', 'seed'].includes(S.ad.pl) && S.ad.st > 1) S.ad = {st: 0};
   const a = S.ad = S.ad || {st: 0}, out = t => ({k: 'out', t, read: true});
-  if (k === 'start') { if (S.money < AD.b[0]) return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: `Минимальный бюджет ${rub(AD.b[0])}. Сейчас на балансе ${rub(S.money)}.`}]); a.st = 1; return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: 'Шаг 1 из 4. Где показывать рекламу?'}]); }
-  if (a.st === 1) { a.pl = AD.pl[+k][0]; a.st = 2; return say('ads', [out(AD.pl[+k][1]), {k: 'in', t: a.pl === 'seed' ? 'Шаг 2 из 4. В каком канале купить пост?' : 'Шаг 2 из 4. Кому показывать? Чем точнее аудитория, тем дороже показы, но тем больше заявок.'}]); }
-  if (a.st === 2) { a.tg = +k; const t = AD.tg[a.pl][a.tg]; if (a.pl === 'seed') { if (S.money < t[1]) return toast(`Нужно ${rub(t[1])}`); a.b = t[1]; a.st = 4; return say('ads', [out(t[0]), {k: 'in', t: `Цена поста ${rub(t[1])}. Шаг 4 из 4. Какой текст отправить админу?`}]); }
-    a.st = 3; return say('ads', [out(t[0]), {k: 'in', t: `Цена за 1000 показов (CPM) здесь около ${rub(t[1])}. Шаг 3 из 4. Какой бюджет?`}]); }
-  if (a.st === 3) { const b = AD.b[+k]; if (S.money < b) return toast(`Не хватает денег. Баланс ${rub(S.money)}`); a.b = b; a.st = 4; return say('ads', [out(rub(b)), {k: 'in', t: `Шаг 4 из 4. Выбери текст объявления. В Telegram Ads до 160 знаков, без капса и обещаний дохода.`}]); }
-  if (a.st === 4) { const cr = AD.cr[+k]; a.cr = +k;
-    say('ads', [out(cr[0]), {k: 'in', t: a.pl === 'seed' ? 'Отправлено админу канала. Ждем ответ…' : 'Объявление отправлено на модерацию ⏳'}]); a.st = 5;
+  if (k === 'start') { a.ord = null; if (S.money < AD.b[0]) return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: `Минимальный бюджет ${rub(AD.b[0])}. Сейчас на балансе ${rub(S.money)}.`}]); a.st = 1; return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: 'Шаг 1 из 4. Где показывать рекламу?'}]); }
+  if (a.st === 1) { a.pl = AD.pl[+k][0]; a.st = 2; return say('ads', [out(AD.pl[+k][1]), {k: 'in', t: a.pl === 'seed' ? 'Шаг 2 из 4. В каком канале выйти?' : 'Шаг 2 из 4. В каких каналах показывать? Реклама работает там, где уже сидят твои клиенты.'}]); }
+  if (a.st === 2) { a.aud = AD.aud[a.pl][+k]; a.st = a.pl === 'seed' ? 4 : 3; if (a.pl === 'seed') a.b = 6000;
+    return say('ads', [out(a.aud[0]), {k: 'in', t: a.pl === 'seed' ? `Пост стоит ${rub(6000)}. Шаг 4 из 4. Какой текст отправить админу?` : 'Шаг 3 из 4. Какой бюджет?'}]); }
+  if (a.st === 3) { const b = AD.b[+k]; if (S.money < b) return toast(`Не хватает денег. Баланс ${rub(S.money)}`); a.b = b; a.st = 4; return say('ads', [out(rub(b)), {k: 'in', t: 'Шаг 4 из 4. Выбери текст объявления. Картинки нет, работает только текст. До 160 знаков.'}]); }
+  if (a.st === 4) {
+    const cr = AD.cr[+k], key = cr[0];
+    if (a.pl === 'seed' && S.money < a.b) return toast(`Не хватает денег. Нужно ${rub(a.b)}`);
+    say('ads', [out(cr[1]), {k: 'in', t: a.pl === 'seed' ? 'Отправлено админу канала…' : 'Объявление на модерации ⏳'}]); a.st = 5;
     setTimeout(() => {
-      if (!cr[2] && a.pl !== 'seed') { a.st = 4; setTimeout(() => open === 'ads' && dock(), 100); return say('ads', [{k: 'in', t: '❌ Модерация отклонила объявление.\nПричина: текст заглавными буквами и обещание дохода с гарантией. Такое в Telegram Ads не пропускают. Деньги не списаны. Выбери другой текст.'}]); }
-      const t = AD.tg[a.pl][a.tg], seed = a.pl === 'seed';
-      const imps = seed ? t[3] : Math.round(a.b / t[1] * 1000), ctr = (seed ? (cr[2] ? 4 : 1.5) * (cr[1] > 1 ? 1 : .5) : cr[1] * (.5 + t[2] / 2)) / 100;
-      const clicks = Math.round(imps * ctr), leads = Math.min(8, Math.round(clicks * (seed ? .05 : .012) * t[2] * (cr[1] < 1 ? .6 : 1)));
+      const back = () => { a.st = 4; save(); setTimeout(() => open === 'ads' && dock(), 100); };
+      if (key === 'caps' || key === 'imp') { say('ads', [{k: 'in', t: '❌ ' + (a.pl === 'seed' ? 'Админ канала отказался ставить такой текст. ' : '') + AD.why[key] + '\nДеньги не списаны. Выбери другой текст.'}]); return back(); }
+      if (key === 'vague') { adMent(AD.why[key] + ' Я остановил запуск, чтобы ты не потратил' + (g() === 'f' ? 'а' : '') + ' деньги впустую. Выбери текст с болью конкретной аудитории.'); return back(); }
+      if (key !== a.aud[1]) { const who = {edu: 'исламских школ', shop: 'магазинов одежды', exp: 'экспертов'}; adMent(`Текст хороший, но он для ${who[key]}, а показываться будет в «${a.aud[0]}». Там его прочитают и пролистают, это не их боль. Подбери текст под эту аудиторию.`); return back(); }
+      const seed = a.pl === 'seed', imps = seed ? ri(2200, 2800) : Math.round(a.b / 380 * 1000), clicks = Math.round(imps * (seed ? .035 : .013));
+      const leads = seed ? ri(2, 4) : Math.min(8, Math.round(a.b / 2600) + ri(0, 1));
       S.money -= a.b; S.adsOn = true; (S.daily[day() - 1] || {}).m -= a.b; S.adSpent = (S.adSpent || 0) + a.b;
       for (let i = 0; i < leads; i++) schedule(S.min + ri(30, 200) + i * ri(60, 240), 'ads');
-      say('ads', [{k: 'in', t: `✅ ${seed ? 'Пост вышел' : 'Объявление одобрено и запущено'}. Списано ${rub(a.b)}.\n\n📊 Статистика\nПоказы ${imps.toLocaleString('ru-RU')}\n${seed ? '' : `CPM ${rub(t[1])}\n`}Переходы ${clicks} · CTR ${(ctr * 100).toFixed(1)}%\nОжидаемые заявки ${leads}${leads ? `\nЦена заявки около ${rub(Math.round(a.b / leads))}` : ''}`},
-        {k: 'in', t: leads >= 3 ? 'Хорошая связка 👍 Аудитория и текст попали в цель. Отвечай людям быстро, первые минуты самые горячие.' : t[2] < .3 ? 'Показы дешевые, но это не твоя аудитория. Им не нужен специалист по Телеграму, поэтому заявок почти нет. Дешевый показ не значит дешевый клиент.' : 'Текст без пользы и без призыва, поэтому мало переходов. Пиши, кому ты помогаешь и что человек получит, и добавь призыв написать.'}]);
+      say('ads', [{k: 'in', t: `✅ ${seed ? 'Пост вышел' : 'Объявление одобрено и запущено'}. Списано ${rub(a.b)}.\n\n📊 Итог\nПоказы ${imps.toLocaleString('ru-RU')}\nПереходы в канал ${clicks}\nЗаявки в личку ${leads}`}]);
+      adMent('Связка сработала. Текст говорит о боли именно этой аудитории, и показывается там, где эти люди читают. Заявки придут в течение дня, отвечай быстро.');
       a.st = 0; pinbar(); save(); if (open === 'ads') dock();
     }, 1600);
   }
