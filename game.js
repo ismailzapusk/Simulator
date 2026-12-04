@@ -176,6 +176,7 @@ function openChat(id) {
   $('cName').textContent = c.name; $('cStatus').textContent = status(c); $('cStatus').className = '';
   doodle(c); pinbar(); renderChat(id); dock();
   $('v-chat').classList.remove('off'); $('v-list').classList.add('under');
+  try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
   $('notif').classList.remove('on');
 }
 function swipeBack() {
@@ -188,6 +189,7 @@ function swipeBack() {
     else { v.style.transform = ''; } });
 }
 function closeChat() {
+  try { TG && TG.BackButton && TG.BackButton.hide(); } catch (e) {}
   open = null; $('v-chat').classList.add('off'); $('v-list').classList.remove('under'); renderList();
 }
 
@@ -587,6 +589,7 @@ function openChannel(nid) {
   $('pinbar').style.display = 'none'; $('msgs').classList.add('nopin');
   doodle(S.chats[id]); renderChat(id); dock();
   $('v-chat').classList.remove('off'); $('v-list').classList.add('under');
+  try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
 }
 function writeAdmin(nid) {
   if (S.contacted[nid]) return openChat(S.contacted[nid]);
@@ -632,8 +635,8 @@ function showResult() {
    <div class="ilist"><h3>Разбор ответов</h3>${S.picks.map((p, i) => { const s = sit(p.sid), b = s.answers.find(a => a.is_best), q = fill(s.client_message || s.context, p.ex).split('||').filter(x => !x.startsWith('!')).pop() || '';
      return `<div class="rv"><div class="q">${i + 1}. ${esc(q.slice(0, 100))}${q.length > 100 ? '…' : ''}</div><div class="y ${p.best ? 'ok' : 'bad'}">${'★'.repeat(p.stars)} ${esc(p.own || p.text)}</div>${p.best ? '' : `<div class="b">${esc(fill(b.text, p.ex))}</div>`}</div>`; }).join('') || '<p>Ответов пока нет.</p>'}</div>
    <button class="rbtn" id="rAgain">Начать новую неделю</button><button class="rbtn g" id="rChats">Вернуться к чатам</button><div style="height:20px"></div>`;
-  v.classList.remove('off'); v.scrollTop = 0;
-  $('rBack').onclick = $('rChats').onclick = () => v.classList.add('off');
+  v.classList.remove('off'); v.scrollTop = 0; try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
+  $('rBack').onclick = $('rChats').onclick = () => { v.classList.add('off'); try { if (!open) TG && TG.BackButton && TG.BackButton.hide(); } catch (e) {} };
   $('rAgain').onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} fresh(); document.documentElement.classList.remove('m'); v.classList.add('off'); closeChat(); };
   save();
 }
@@ -796,7 +799,7 @@ const TG = window.Telegram && window.Telegram.WebApp;
 const tu = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
 const TGU = tu ? {name: tu.first_name || 'Друг', last: tu.last_name || '', username: tu.username || '', photo: tu.photo_url || '', id: tu.id} : null;
 const fitTG = () => { try { const a = (TG.safeAreaInset && TG.safeAreaInset.top) || 0, b = (TG.contentSafeAreaInset && TG.contentSafeAreaInset.top) || 0; if (a || b) document.documentElement.style.setProperty('--sat', (a + b) + 'px'); } catch (e) {} };
-if (TG) { try { TG.disableVerticalSwipes && TG.disableVerticalSwipes(); fitTG(); TG.onEvent && (TG.onEvent('safeAreaChanged', fitTG), TG.onEvent('contentSafeAreaChanged', fitTG), TG.onEvent('fullscreenChanged', fitTG)); } catch (e) {} }
+if (TG) { try { TG.BackButton && TG.BackButton.onClick(() => { const rv = $('v-res'); if (rv && !rv.classList.contains('off')) { rv.classList.add('off'); if (!open) TG.BackButton.hide(); return; } if (open) closeChat(); }); TG.enableClosingConfirmation && TG.enableClosingConfirmation(); TG.disableVerticalSwipes && TG.disableVerticalSwipes(); fitTG(); TG.onEvent && (TG.onEvent('safeAreaChanged', fitTG), TG.onEvent('contentSafeAreaChanged', fitTG), TG.onEvent('fullscreenChanged', fitTG)); } catch (e) {} }
 if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor && TG.setHeaderColor('bg_color'); document.documentElement.dataset.theme = TG.colorScheme === 'dark' ? 'dark' : 'light'; } catch (e) {} }
 const pack = n => fetch('packs/' + n + '.json').then(r => r.json()).then(d => Object.assign(P, d)).catch(() => {});
 Promise.all([fetch('content.json').then(r => r.json()), fetch('man.json').then(r => r.json()), ...['core1', 'core2', 'core3', 'core4', 'core5', 'core6', 'core7'].map(pack)]).then(([c, m]) => {
