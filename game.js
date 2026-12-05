@@ -77,7 +77,9 @@ function schedule(at, fn, a = {}) { if (S.rt && at % 1440 < 8 * 60 && !['gm', 'm
 /* ---------- сообщения ---------- */
 function say(id, list, o = {}) {
   const c = S.chats[id]; const stamp = now();
-  list = list.map(m => ({tm: stamp, ...m})); list.forEach(m => c.msgs.push(m));
+  list = list.map(m => ({tm: stamp, ...m}));
+  if (replyTo && open === id) { const o = list.find(m => m.k === 'out'); if (o) { o.rq = replyTo; setReply(null); } }
+  list.forEach(m => c.msgs.push(m));
   touch(id);
   const n = list.filter(m => m.k !== 'out').length;
   if (open === id) { live++; animate(id, list).then(() => { live--; }); }
@@ -135,20 +137,24 @@ function bubble(m, last, isNew) {
   if (m.k === 'st') return `<img class="sticker${m.out ? ' out' : ''}${nw}" src="${stSrc(m.t)}" alt="Стикер">`;
   if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${m.fw ? `<div class="fh">Переслано из ${esc(m.fw)}</div>` : ''}${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div>${m.re ? `<div class="rx">${Object.entries(m.re).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div>` : ''}${m.pid != null ? `<button class="cmb" data-pid="${m.pid}">${SV.cm || '💬'}<span>${cmLabel(m.pid)}</span>${(S.chan && S.chan.cm && (S.chan.cm[m.pid] || []).some(x => !x.ans)) ? '<i></i>' : ''}<b>›</b></button>` : m.k === 'post' && m.fw != null ? `<div class="cmb ro"><span>${cmLabel(null, m.t)}</span></div>` : ''}</div>`;
   if (m.k === 'fwd') return `<div class="msg fwd${last ? ' tl' : ''}${nw}"><div class="fh">Переслано от Наставник</div><span class="stars">${'★'.repeat(m.s)}${'☆'.repeat(3 - m.s)}</span> <b>${esc(m.h)}</b>${m.ch ? `\n<span style="color:var(--mute);font-size:14px">${esc(m.ch)}</span>` : ''}\n${esc(m.t)}${m.b ? `<blockquote class="cl">Сильнее было бы так:\n${esc(m.b)}</blockquote>` : ''}<span class="tm">${m.tm}</span></div>`;
-  const out = m.k === 'out';
-  return `<div class="msg ${out ? 'out' : 'in'}${last ? ' tl' : ''}${nw}">${esc(m.t)}${m.r ? `<span class="react">${m.r}</span>` : ''}<span class="tm">${m.tm}${out ? (m.read ? SV.ck2 : SV.ck1) : ''}</span></div>`;
+  const out = m.k === 'out', ix = open && S.chats[open] ? S.chats[open].msgs.indexOf(m) : -1;
+  return `<div class="msg ${out ? 'out' : 'in'}${last ? ' tl' : ''}${nw}" data-mi="${ix}">${m.rq ? `<div class="rq"><b>${esc(m.rq.n)}</b>${esc(m.rq.t)}</div>` : ''}${esc(m.t)}${m.r ? `<span class="react">${m.r}</span>` : ''}<span class="tm">${m.tm}${out ? (m.read ? SV.ck2 : SV.ck1) : ''}</span></div>`;
 }
-function renderChat(id, skip = 0) {
+function renderChat(id, skip = 0, unr = 0) {
   const c = S.chats[id]; let ms = c.msgs.slice(0, c.msgs.length - skip);
   if (c.type === 'channel' && REAL[c.niche] && canNet() && (!LIVE[c.niche] || LIVE[c.niche] === 'wait') && !c._to) { $('msgs').innerHTML = bubble(ms[0], true) + '<div class="ldr"><i></i></div>'; return; }
   if (c.type === 'channel' && Array.isArray(LIVE[c.niche])) ms = [ms[0], ...LIVE[c.niche], ...ms.slice(1)];
-  $('msgs').innerHTML = ms.map((m, i) => bubble(m, !ms[i + 1] || ms[i + 1].k !== m.k)).join('');
-  $('msgs').scrollTop = 1e6;
+  let cut = -1;
+  if (unr > 0 && c.type !== 'channel') { let n = 0; for (let i = ms.length - 1; i >= 0; i--) { if (ms[i].k === 'in' || ms[i].k === 'fwd' || ms[i].k === 'st' && !ms[i].out) n++; if (n === unr) { cut = i; break; } } }
+  $('msgs').innerHTML = ms.map((m, i) => (i === cut ? '<div class="sys unr">Непрочитанные сообщения</div>' : '') + bubble(m, !ms[i + 1] || ms[i + 1].k !== m.k)).join('');
+  if (cut > 0) setTimeout(() => { const u = $('msgs').querySelector('.unr'); if (u) $('msgs').scrollTop = u.offsetTop - 120; downUpd(); }, 0); else $('msgs').scrollTop = 1e6;
 }
 function addLive(m) {
   const box = $('msgs'), last = box.lastElementChild;
   if (last && last.classList.contains('tl') && ((m.k === 'out') === last.classList.contains('out')) && (m.k === 'in' || m.k === 'out')) last.classList.remove('tl');
+  const far = box.scrollHeight - box.scrollTop - box.clientHeight > 260 && m.k !== 'out';
   box.insertAdjacentHTML('beforeend', bubble(m, true, true));
+  if (far) { downN++; downUpd(); return; }
   box.lastElementChild.querySelector('img')?.addEventListener('load', () => box.scrollTo({top: 1e6}));
   box.scrollTo({top: 1e6, behavior: 'smooth'});
 }
@@ -175,20 +181,25 @@ function pinbar() {
     <img class="goal" src="${ic(S.money >= GOAL ? 'trophy' : 'lvl' + Math.min(5, 1 + Math.floor(S.money / (GOAL / 5))))}" alt="Цель ${rub(GOAL)}">`;
 }
 function openChat(id) {
-  const c = S.chats[id]; open = id; c.unread = 0; touch(id); save();
+  const c = S.chats[id]; open = id; const unr = c.unread || 0; c.unread = 0; touch(id); save(); setReply(null); downN = 0;
   $('cAva').src = avaSrc(c); $('cAva').className = c.type === 'ads' ? 'av c' : c.type === 'mentor' ? 'av m' : ''; $('cAva').style.cssText = 'width:46px;height:46px';
   $('cName').textContent = c.name; $('cStatus').textContent = status(c); $('cStatus').className = '';
-  doodle(c); pinbar(); renderChat(id); dock(); if (id === 'mych') refreshReal();
+  doodle(c); pinbar(); renderChat(id, 0, unr); dock(); if (id === 'mych') refreshReal();
   $('v-chat').classList.remove('off'); $('v-list').classList.add('under');
   try { TG && TG.BackButton && TG.BackButton.show(); } catch (e) {}
   $('notif').classList.remove('on');
 }
 function swipeBack() {
   const v = $('v-chat'); let x0 = null, y0 = 0, dx = 0, on = false;
-  v.addEventListener('touchstart', e => { if (e.target.closest('textarea,.emo,.kb,.menu')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = false; }, {passive: true});
+  let mel = null;
+  v.addEventListener('touchstart', e => { if (e.target.closest('textarea,.emo,.kb,.menu,.cmenu')) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = false; mel = e.target.closest('#msgs .msg.in, #msgs .msg.out'); }, {passive: true});
   v.addEventListener('touchmove', e => { if (x0 == null) return; const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-    if (!on && Math.abs(mx) > 14 && Math.abs(mx) > Math.abs(my) * 1.5) on = true; if (!on) return; dx = mx; v.style.transition = 'none'; v.style.transform = `translateX(${dx}px)`; }, {passive: true});
-  v.addEventListener('touchend', () => { if (x0 == null || !on) { x0 = null; return; } x0 = null; v.style.transition = 'transform .22s ease';
+    if (!on && Math.abs(mx) > 14 && Math.abs(mx) > Math.abs(my) * 1.5) on = true; if (!on) return; dx = mx;
+    if (mel && dx < 0 && canReply()) { mel.style.transition = 'none'; mel.style.transform = `translateX(${Math.max(-70, dx)}px)`; return; }
+    v.style.transition = 'none'; v.style.transform = `translateX(${dx}px)`; }, {passive: true});
+  v.addEventListener('touchend', () => { if (x0 == null || !on) { x0 = null; return; } x0 = null;
+    if (mel && dx < 0 && canReply()) { const el = mel; el.style.transition = 'transform .2s'; el.style.transform = ''; if (dx < -55) { replyFrom(el); buzz(15); } mel = null; return; }
+    v.style.transition = 'transform .22s ease';
     if (Math.abs(dx) > Math.min(110, innerWidth * .28)) { v.style.transform = `translateX(${dx > 0 ? '' : '-'}100%)`; setTimeout(() => { v.style.transition = 'none'; v.style.transform = ''; closeChat(); }, 200); }
     else { v.style.transform = ''; } });
 }
@@ -214,27 +225,29 @@ function dock() {
   else if (c.type === 'mychannel' && (S.chan.pq || 0) < PACK.length) { const q = PACK[S.chan.pq || 0]; S.chan.pq = S.chan.pq || 0;
     kb = `<div class="kb"><div class="lb">Оформление канала ${S.chan.pq + 1} из ${PACK.length}. ${q[0]}</div>${q[1].map((o, i) => `<button data-k="${i}">${esc(fill(o.replace('{me}', S.me ? S.me.name : 'Я')))}</button>`).join('')}</div>`; }
   else if (c.type === 'mychannel' && S.chan.askLink) kb = `<div class="kb"><div class="lb">Подходит и закрытый канал. Перешли 3–5 своих постов в бот игры, потом нажми «Загрузить». Открытый канал можно подключить ссылкой в поле ниже</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="bot">1. Открыть бот</button><button class="c" data-p="fwd">2. Загрузить посты</button></div><button class="c" data-p="link">‹ Назад</button></div>`;
+  else if (c.type === 'mychannel' && S.chan.writing) kb = `<div class="kb"><div class="lb">Напиши пост сам ✍️ Сильный пост: боль читателя, польза, вопрос и призыв написать. Наставник разберет его</div><button class="c" data-p="nowrite">‹ Назад</button></div>`;
   else if (c.type === 'mychannel' && !S.chan.kbOpen) kb = `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="open">✍️ Новый пост</button><button class="c" data-p="menu">⋯ Канал</button></div></div>`;
   else if (c.type === 'mychannel' && S.chan.kbOpen === 'menu') kb = `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="check">🔍 Проверь канал</button><button class="c" data-p="link">${S.chan.real ? '🔗 Сменить канал' : '🔗 Мой настоящий канал'}</button></div><button class="c" data-p="close">Свернуть ▾</button></div>`;
   else if (c.type === 'mychannel') { const n = (S.chan.pd[day()] || 0), dn = S.chan.done || {};
     const btn = t => `<button data-p="${t[0]}">${dn[t[0]] ? '✓ ' : ''}${t[2]}</button>`;
     kb = n >= 2 ? `<div class="kb"><div class="lb">Сегодня уже ${n} поста. Новый пост можно завтра 🙂</div><button class="c" data-p="close">Свернуть ▾</button></div>` : !S.chan.more
-      ? `<div class="kb"><div class="lb">Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><button class="c" data-p="close">Свернуть ▾</button></div>`
+      ? `<div class="kb"><button class="c" data-p="write">✏️ Написать свой пост</button><div class="lb">Или выбери тему. Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><button class="c" data-p="close">Свернуть ▾</button></div>`
       : `<div class="kb"><div class="lb">Темы для постов</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="more">‹ Золотая девятка</button>${TOPICS.filter(t => !t[1]).map(btn).join('')}</div><button class="c" data-p="close">Свернуть ▾</button></div>`; }
   else if (c.type === 'ads' && S.g) { if (S.ad && S.ad.st > 1 && !['tg', 'seed'].includes(S.ad.pl)) S.ad = {st: 0}; const a = S.ad || {st: 0};
     kb = !a.st ? `<div class="kb"><button class="c" data-a="start">🚀 Создать рекламу</button></div>` : a.st === 5 ? ''
+      : a.st === 9 ? `<div class="kb"><div class="lb">Цель</div><button data-a="g0"><b>Заявки на мои услуги</b><br><small>Люди сразу пишут тебе в личку</small></button><button data-a="g1"><b>Подписчики в мой канал</b><br><small>Люди читают посты и потом покупают</small></button></div>`
       : a.st === 1 ? `<div class="kb"><div class="lb">Где показывать</div>${AD.pl.map((p, i) => `<button data-a="${i}"><b>${p[1]}</b><br><small>${p[2]}</small></button>`).join('')}</div>`
       : a.st === 2 ? `<div class="kb"><div class="lb">${a.pl === 'seed' ? 'Канал для поста' : 'Аудитория'}</div>${AD.aud[a.pl].map((x, i) => `<button data-a="${i}">${esc(x[0])}</button>`).join('')}</div>`
       : a.st === 3 ? `<div class="kb"><div class="lb">Бюджет. Баланс ${rub(S.money)}</div><div class="row3">${AD.b.map((x, i) => `<button data-a="${i}">${rub(x)}</button>`).join('')}</div></div>`
-      : `<div class="kb"><div class="lb">Текст объявления для «${esc(a.aud[0])}»</div>${shuffleIdx(AD.cr.length, a).map(i => `<button data-a="${i}">${esc(AD.cr[i][1])}</button>`).join('')}</div>`; }
+      : `<div class="kb"><div class="lb">Текст объявления для «${esc(a.aud[0])}»</div>${shuffleIdx(AD.cr.length, a).map(i => `<button data-a="${i}">${esc((a.goal === 'subs' ? AD.crs : AD.cr)[i][1])}</button>`).join('')}</div>`; }
   else if (c.pend && !busy) {
     const s = sit(c.pend.sid), opts = shuffle(s.answers);
     c._opts = opts;
     kb = `<div class="kb"><div class="lb">Черновики. Выбери или напиши свой ответ</div>${opts.map((a, k) => `<button data-o="${k}">${esc(fill(a.text, ex(c)))}</button>`).join('')}</div>`;
   }
-  const canType = (c.type === 'client' && c.pend && !busy) || (c.type === 'mentor' && !S.me) || (c.type === 'mychannel' && S.chan.askLink);
-  b.innerHTML = kb + `<div class="ibar"><div class="fld pillb"><button class="ib" id="emoB" aria-label="Эмодзи">${SV.smile}</button><textarea id="ta" rows="1" placeholder="${c.type === 'mentor' && !S.me ? 'Твое имя' : c.type === 'mychannel' && S.chan.askLink ? 't.me/имя_канала' : 'Сообщение'}" aria-label="Сообщение" ${canType ? '' : 'readonly'}></textarea><button class="ib" id="clipB" aria-label="Прикрепить">${SV.clip}</button></div><button class="mic" id="mic" aria-label="Отправить">${SV.mic}</button></div>`;
-  $('emoB').onclick = emoPanel; $('clipB').onclick = clipMenu;
+  const canType = (c.type === 'client' && c.pend && !busy) || (c.type === 'mentor' && !S.me) || (c.type === 'mychannel' && (S.chan.askLink || S.chan.writing));
+  b.innerHTML = kb + `<div class="ibar"><div class="fld pillb"><button class="ib" id="emoB" aria-label="Эмодзи">${SV.smile}</button><textarea id="ta" rows="1" placeholder="${c.type === 'mentor' && !S.me ? 'Твое имя' : c.type === 'mychannel' && S.chan.askLink ? 't.me/имя_канала' : c.type === 'mychannel' && S.chan.writing ? 'Текст поста' : 'Сообщение'}" aria-label="Сообщение" ${canType ? '' : 'readonly'}></textarea><button class="ib" id="clipB" aria-label="Прикрепить">${SV.clip}</button></div><button class="mic" id="mic" aria-label="Отправить">${SV.mic}</button></div>`;
+  $('emoB').onclick = emoPanel; $('clipB').onclick = clipMenu; if (replyTo) setReply(replyTo); setTimeout(downUpd, 50);
   $('ta').onclick = () => { if ($('ta').readOnly) toast(c.type === 'client' ? 'Клиент еще не ответил. Подожди или займись другими чатами' : c.type === 'mentor' || c.type === 'ads' ? 'Это бот. Пользуйся кнопками выше' : c.type === 'mychannel' ? 'Выбери, какой пост опубликовать' : ''); };
   pad();
   const ta = $('ta'), mic = $('mic');
@@ -251,6 +264,8 @@ function dock() {
     }
     if (x.dataset.k != null) return packStep(+x.dataset.k);
     if (x.dataset.a != null) return adStep(x.dataset.a);
+    if (x.dataset.p === 'write') { S.chan.writing = true; S.chan.kbOpen = false; dock(); return setTimeout(() => $('ta')?.focus(), 50); }
+    if (x.dataset.p === 'nowrite') { S.chan.writing = false; return dock(); }
     if (x.dataset.p === 'open') { S.chan.kbOpen = true; return dock(); }
     if (x.dataset.p === 'menu') { S.chan.kbOpen = 'menu'; return dock(); }
     if (x.dataset.p === 'close') { S.chan.kbOpen = false; S.chan.more = false; return dock(); }
@@ -264,7 +279,7 @@ function dock() {
   });
   mic.onclick = () => {
     if (!canType) return toast('Голосовые в симуляторе недоступны. Пиши текстом');
-    if (c.type === 'mychannel') return connectReal(ta.value);
+    if (c.type === 'mychannel') return S.chan.writing ? myPost(ta.value) : connectReal(ta.value);
     if (c.type === 'mentor') { const v = ta.value.trim().replace(/\s+/g, ' ').slice(0, 30); if (v.length < 2) return toast('Напиши имя'); return setName(v); }
     clearInterval(typer);
     if (chosen) return answer(c.id, chosen);
@@ -316,6 +331,7 @@ function newClientChat(path, extra = {}) {
   return addChat({id, type: 'client', name, ava: U(rnd(g() === 'f' ? M.avf : M.avm)), friend: rnd(NAMES[g()].filter(x => x !== name)), niche: extra.niche || rnd(C.niches).id, path, ...extra});
 }
 const EV = {
+  unsub({n}) { if (!S.chan) return; S.chan.subs = Math.max(0, S.chan.subs - n); say('mych', [{k: 'sys', t: `${n} подписчиков отписались. В канале мало полезных постов`}], {quiet: true}); },
   ref() { if (S.done) return; const c = newClientChat('referral'); startDialog(c, 'referral', pickSit('open', 'referral')); },
   ads() { if (S.done) return; const c = newClientChat('ads'); startDialog(c, 'ads', pickSit('open', 'ads')); },
   sub() { if (S.done) return; if (S.chan) S.chan.leads = (S.chan.leads || 0) + 1; const c = newClientChat('sub'); startDialog(c, 'sub', pickSit('open', 'sub')); },
@@ -762,6 +778,105 @@ function refreshReal() {
     S.chats.mych.msgs.forEach(m => { if (m.rid && map[m.rid]) { const ph = map[m.rid]; m.img = ph.length === 1 ? ph[0] : ''; m.alb = ph.length > 1 ? ph : null; } }); if (d.avatar) S.chats.mych.ava = d.avatar; if (open === 'mych') renderChat('mych'); }).catch(() => {});
 }
 
+
+/* ---------- ответ, меню по долгому нажатию, кнопка вниз ---------- */
+let replyTo = null, downN = 0;
+const canReply = () => { const c = open && S.chats[open]; return c && (c.type === 'client' || c.type === 'mentor'); };
+function setReply(r) {
+  replyTo = r; let bar = $('rbar');
+  if (!r) { bar && bar.remove(); setTimeout(pad, 10); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'rbar'; bar.className = 'rbar'; $('bottom').prepend(bar); }
+  bar.innerHTML = `<i></i><div><b>Ответ ${esc(r.n)}</b><span>${esc(r.t)}</span></div><button aria-label="Отменить">✕</button>`;
+  bar.querySelector('button').onclick = () => setReply(null); setTimeout(pad, 10);
+}
+function replyFrom(el) {
+  const c = S.chats[open], m = c && c.msgs[+el.dataset.mi]; if (!m) return;
+  setReply({n: m.k === 'out' ? 'себе' : c.name, t: m.t.replace(/\s+/g, ' ').slice(0, 70)});
+  if (!c.pend) toast('Ответить можно, когда клиент ждет твоего сообщения');
+}
+function ctxMenu(el, x, y) {
+  const c = S.chats[open], m = c && c.msgs[+el.dataset.mi]; if (!m) return;
+  document.querySelector('.cmenu')?.remove();
+  const d = document.createElement('div'); d.className = 'cmenu';
+  d.innerHTML = `<div class="cbg"></div><div class="cbox" style="top:${Math.min(y, innerHeight - 230)}px"><div class="crx">${['👍', '❤️', '🔥', '🙏', '😁', '🤝'].map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
+    <button data-a="r">↩️ Ответить</button><button data-a="c">📋 Копировать</button></div>`;
+  $('app').appendChild(d); buzz(20);
+  d.onclick = e => { const b = e.target.closest('button');
+    if (b && b.dataset.e) { m.r = m.r === b.dataset.e ? '' : b.dataset.e; save(); renderChat(open); if (m.k === 'in' && b.dataset.e && c.type === 'client') { S.trust = Math.min(100, S.trust + 1); } }
+    if (b && b.dataset.a === 'r') replyFrom(el);
+    if (b && b.dataset.a === 'c') { try { navigator.clipboard.writeText(m.t); toast('Скопировано'); } catch (er) {} }
+    d.remove(); };
+}
+function longPress() {
+  const box = $('msgs'); let t = null, sx = 0, sy = 0;
+  const start = (e, x, y) => { const el = e.target.closest('.msg.in, .msg.out'); if (!el || !canReply()) return; sx = x; sy = y; t = setTimeout(() => { t = null; ctxMenu(el, x, y); }, 480); };
+  const stop = () => { clearTimeout(t); t = null; };
+  box.addEventListener('touchstart', e => start(e, e.touches[0].clientX, e.touches[0].clientY), {passive: true});
+  box.addEventListener('touchmove', e => { if (t && (Math.abs(e.touches[0].clientX - sx) > 8 || Math.abs(e.touches[0].clientY - sy) > 8)) stop(); }, {passive: true});
+  box.addEventListener('touchend', stop); box.addEventListener('mousedown', e => start(e, e.clientX, e.clientY)); box.addEventListener('mouseup', stop);
+  box.addEventListener('contextmenu', e => { const el = e.target.closest('.msg.in, .msg.out'); if (el && canReply()) { e.preventDefault(); ctxMenu(el, e.clientX, e.clientY); } });
+  box.addEventListener('scroll', downUpd, {passive: true});
+  const db = document.createElement('button'); db.id = 'downB'; db.className = 'downb'; db.setAttribute('aria-label', 'Вниз');
+  db.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><span></span>';
+  db.onclick = () => { box.scrollTo({top: 1e6, behavior: 'smooth'}); downN = 0; downUpd(); };
+  $('v-chat').appendChild(db);
+}
+function downUpd() {
+  const box = $('msgs'), b = $('downB'); if (!b) return;
+  const far = box.scrollHeight - box.scrollTop - box.clientHeight > 260;
+  if (!far) downN = 0;
+  b.classList.toggle('on', far); b.querySelector('span').textContent = downN ? downN : '';
+  b.style.bottom = (($('bottom').offsetHeight || 60) + 12) + 'px';
+}
+
+/* ---------- уведомления от бота, когда игра свернута ---------- */
+function realTs(at) { return S.d0 + (at - (S.skew || 0)) * 60000; }
+function notifySched(clear) {
+  try {
+    if (!S || !S.rt || !S.g || S.done || !TG || !TG.initData || !canNet()) return;
+    let items = [];
+    if (!clear) {
+      const T = {ads: () => '📣 Новая заявка с рекламы. Ответь, пока человек горячий', ref: () => '🤝 Тебе написали по рекомендации', sub: () => '💬 Подписчик твоего канала написал тебе в личку',
+        pity: () => '💬 Тебе написал знакомый', help: () => '💬 Наставник прислал сообщение', gm: () => '☀️ Новый день в симуляторе. Клиенты уже просыпаются',
+        stage: a => S.chats[a.id] ? `💬 ${S.chats[a.id].name}: новое сообщение` : '', trouble: a => S.chats[a.id] ? `⚠️ ${S.chats[a.id].name} написал${g() === 'f' ? 'а' : ''} тебе, похоже, что-то случилось` : '',
+        cons: a => S.chats[a.id] ? `💬 ${S.chats[a.id].name} снова написал${g() === 'f' ? 'а' : ''}` : '', cmt: a => a.kind === 'q' || a.kind === 'troll' ? '💭 Новый комментарий под твоим постом' : ''};
+      S.q.forEach(e => { const f = T[e.fn]; const t = f && f(e.a || {}); if (t) items.push({at: realTs(e.at), t}); });
+      Object.values(S.chats).forEach(c => { if (c.type === 'client' && c.pend && !c.pend.single) {
+        items.push({at: Date.now() + 60 * 60000, t: `⏳ ${c.name} ждет твоего ответа`});
+        items.push({at: realTs(c.pend.at + 200), t: `⚠️ ${c.name} скоро уйдет к другому специалисту, если не ответить`}); } });
+      items.sort((a, b) => a.at - b.at);
+      items = items.filter((x, i) => x.at > Date.now() && (!i || x.at - items[i - 1].at > 5 * 60000 || x.t !== items[i - 1].t)).slice(0, 15);
+    }
+    fetch(SIM_API + '?sched=1', {method: 'POST', keepalive: true, headers: {'content-type': 'text/plain'}, body: JSON.stringify({init: TG.initData, items})}).catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => notifySched(!document.hidden));
+addEventListener('pagehide', () => notifySched(false));
+
+/* ---------- свой текст поста ---------- */
+function myPost(text) {
+  const ch = S.chan, d = day(); text = text.trim();
+  if (text.length < 60) return toast('Пост слишком короткий. Напиши хотя бы пару предложений');
+  if ((ch.pd[d] || 0) >= 2) return toast('Сегодня уже 2 поста. Новый можно завтра');
+  if (S.energy < 12) return toast('Нет сил на пост. Отдохни до завтра 🙂');
+  ch.pd[d] = (ch.pd[d] || 0) + 1; S.energy -= 10; ch.writing = false; ch.kbOpen = false;
+  const ok = [], miss = [];
+  (text.length >= 250 ? ok : miss).push(text.length >= 250 ? 'достаточно текста, чтобы раскрыть мысль' : 'пост короткий, раскрой мысль подробнее');
+  (/\?/.test(text) ? ok : miss).push(/\?/.test(text) ? 'есть вопрос к читателю' : 'нет вопроса к читателю, задай его в начале или в конце');
+  const cta = /пиши|напиши|в личк|в лс|комментар|ставьте|жду|запис|слово/i.test(text);
+  (cta ? ok : miss).push(cta ? 'есть призыв к действию' : 'нет призыва. Скажи, что сделать: написать в личку, поставить реакцию, оставить слово в комментариях');
+  const par = /\n\s*\n/.test(text) || text.split('\n').length > 2;
+  (par ? ok : miss).push(par ? 'текст разбит на абзацы, легко читать' : 'сплошной текст тяжело читать, раздели на абзацы');
+  const score = ok.length, stars = score >= 4 ? 3 : score >= 2 ? 2 : 1;
+  const pv = Math.round(ch.subs * (.2 + score * .05)), pid = ch.np = (ch.np || 0) + 1;
+  say('mych', [{k: 'post', pid, ch: S.chats.mych.name, t: text, v: pv, alb: [], re: fakeRe(text, pv)}]);
+  const grow = Math.round(ri(3, 10) * (.5 + score * .3)); ch.subs += grow; ch.warm += score >= 3 ? 2 : 1; ch.own = (ch.own || 0) + 1;
+  planComments(pid, false); if (Math.random() < score * .08) schedule(S.min + ri(60, 300), 'sub');
+  setTimeout(() => say('mentor', [{k: 'fwd', s: stars, h: stars === 3 ? 'Сильный пост' : stars === 1 ? 'Пост пока слабый' : 'Хороший пост, можно сильнее', ch: 'Твой пост в канале', t: (ok.length ? '✅ ' + ok.join('\n✅ ') : '') + (miss.length ? '\n\n✍️ ' + miss.join('\n✍️ ') : ''), b: ''}], {quiet: true}), 1500);
+  setTimeout(() => toast(`+${grow} подписчиков · разбор поста у наставника`), 900);
+  save(); dock();
+}
+
 /* ---------- реклама: настройка как в Telegram Ads ---------- */
 // аудитории: [название, ключ текста]. Тексты по правилам Telegram Ads: до 160 знаков, 1 эмодзи максимум, без «ты», без призывов «жми», без капса, гарантий и обещаний дохода
 const AD = {
@@ -781,6 +896,14 @@ const AD = {
     imp: 'Модерация отклонила. Обращение на «ты» и призыв «жми, подписывайся» запрещены. Объявление должно звучать спокойно, как обычный текст.',
     vague: 'Такой текст не зацепит никого. Нет боли, непонятно для кого и что человек получит. «Для всех ниш» значит ни для кого.'
   },
+  crs: [
+    ['edu', 'Канал о том, как исламским школам набирать группы через Телеграм. Разборы каналов школ и рабочие связки рекламы'],
+    ['shop', 'Как мусульманским магазинам одежды продавать в Телеграме без скидок и демпинга. Разборы каналов и примеры постов'],
+    ['exp', 'Канал о продажах для мусульманских экспертов. Как вести канал, чтобы читатели становились клиентами'],
+    ['caps', '🔥ПОДПИШИСЬ И УЗНАЙ СЕКРЕТ ПРОДАЖ!!! ТОЛЬКО СЕГОДНЯ🔥'],
+    ['imp', 'Жми и подписывайся на мой канал, там все про продвижение!'],
+    ['vague', 'Канал про маркетинг и продвижение. Много полезного']
+  ],
   b: [5000, 10000, 20000]
 };
 const shuffleIdx = (n, a) => a.ord && a.ord.length === n ? a.ord : (a.ord = [...Array(n).keys()].sort(() => Math.random() - .5));
@@ -789,13 +912,17 @@ function adStep(k) { const r = adStep0(k); if (open === 'ads') dock(); return r;
 function adStep0(k) {
   if (S.ad && S.ad.st && !['tg', 'seed'].includes(S.ad.pl) && S.ad.st > 1) S.ad = {st: 0};
   const a = S.ad = S.ad || {st: 0}, out = t => ({k: 'out', t, read: true});
-  if (k === 'start') { a.ord = null; if (S.money < AD.b[0]) return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: `Минимальный бюджет ${rub(AD.b[0])}. Сейчас на балансе ${rub(S.money)}.`}]); a.st = 1; return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: 'Шаг 1 из 4. Где показывать рекламу?'}]); }
+  if (k === 'start') { a.ord = null; a.goal = 'leads';
+    if (S.money < AD.b[0]) return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: `Минимальный бюджет ${rub(AD.b[0])}. Сейчас на балансе ${rub(S.money)}.`}]);
+    if (S.chan) { a.st = 9; return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: 'Какая цель рекламы?'}]); }
+    a.st = 1; return say('ads', [out('🚀 Создать рекламу'), {k: 'in', t: 'Шаг 1 из 4. Где показывать рекламу?'}]); }
+  if (a.st === 9) { a.goal = k === 'g1' ? 'subs' : 'leads'; a.st = 1; return say('ads', [out(a.goal === 'subs' ? 'Подписчики в мой канал' : 'Заявки на мои услуги'), {k: 'in', t: 'Шаг 1 из 4. Где показывать рекламу?'}]); }
   if (a.st === 1) { a.pl = AD.pl[+k][0]; a.st = 2; return say('ads', [out(AD.pl[+k][1]), {k: 'in', t: a.pl === 'seed' ? 'Шаг 2 из 4. В каком канале выйти?' : 'Шаг 2 из 4. В каких каналах показывать? Реклама работает там, где уже сидят твои клиенты.'}]); }
   if (a.st === 2) { a.aud = AD.aud[a.pl][+k]; a.st = a.pl === 'seed' ? 4 : 3; if (a.pl === 'seed') a.b = 6000;
     return say('ads', [out(a.aud[0]), {k: 'in', t: a.pl === 'seed' ? `Пост стоит ${rub(6000)}. Шаг 4 из 4. Какой текст отправить админу?` : 'Шаг 3 из 4. Какой бюджет?'}]); }
   if (a.st === 3) { const b = AD.b[+k]; if (S.money < b) return toast(`Не хватает денег. Баланс ${rub(S.money)}`); a.b = b; a.st = 4; return say('ads', [out(rub(b)), {k: 'in', t: 'Шаг 4 из 4. Выбери текст объявления. Картинки нет, работает только текст. До 160 знаков.'}]); }
   if (a.st === 4) {
-    const cr = AD.cr[+k], key = cr[0];
+    const CR = a.goal === 'subs' ? AD.crs : AD.cr, cr = CR[+k], key = cr[0];
     if (a.pl === 'seed' && S.money < a.b) return toast(`Не хватает денег. Нужно ${rub(a.b)}`);
     say('ads', [out(cr[1]), {k: 'in', t: a.pl === 'seed' ? 'Отправлено админу канала…' : 'Объявление на модерации ⏳'}]); a.st = 5;
     setTimeout(() => {
@@ -803,13 +930,19 @@ function adStep0(k) {
       if (key === 'caps' || key === 'imp') { say('ads', [{k: 'in', t: '❌ ' + (a.pl === 'seed' ? 'Админ канала отказался ставить такой текст. ' : '') + AD.why[key] + '\nДеньги не списаны. Выбери другой текст.'}]); return back(); }
       if (key === 'vague') { adMent(AD.why[key] + ' Я остановил запуск, чтобы ты не потратил' + (g() === 'f' ? 'а' : '') + ' деньги впустую. Выбери текст с болью конкретной аудитории.'); return back(); }
       if (key !== a.aud[1]) { const who = {edu: 'исламских школ', shop: 'магазинов одежды', exp: 'экспертов'}; adMent(`Текст хороший, но он для ${who[key]}, а показываться будет в «${a.aud[0]}». Там его прочитают и пролистают, это не их боль. Подбери текст под эту аудиторию.`); return back(); }
+      if (a.goal === 'subs') { const seed = a.pl === 'seed', n = seed ? ri(45, 75) : Math.round(a.b / ri(70, 95)), weak = packGood() < 4 || Object.keys(S.chan.done || {}).length < 3;
+        S.money -= a.b; (S.daily[day() - 1] || {}).m -= a.b; S.adSpent = (S.adSpent || 0) + a.b; S.chan.subs += n;
+        if (weak) { const un = Math.round(n * .3); schedule(S.min + ri(300, 900), 'unsub', {n: un}); }
+        say('ads', [{k: 'in', t: `✅ ${seed ? 'Пост вышел' : 'Объявление одобрено и запущено'}. Списано ${rub(a.b)}.\n\n📊 Итог\nНовых подписчиков ${n}\nЦена подписчика около ${rub(Math.round(a.b / n))}`}]);
+        adMent(weak ? 'Подписчики пришли, но канал пока пустой или не оформлен. Часть из них отпишется в ближайшие часы. Сначала оформление и посты из золотой девятки, потом реклама.' : 'Подписчики пришли в оформленный канал с полезными постами, такие остаются. Теперь публикуй посты, и из них появятся заявки.');
+        a.st = 0; a.goal = null; pinbar(); save(); if (open === 'ads') dock(); return; }
       const seed = a.pl === 'seed', imps = seed ? ri(2200, 2800) : Math.round(a.b / 380 * 1000), clicks = Math.round(imps * (seed ? .035 : .013));
       const leads = seed ? ri(2, 4) : Math.min(8, Math.round(a.b / 2600) + ri(0, 1));
       S.money -= a.b; S.adsOn = true; (S.daily[day() - 1] || {}).m -= a.b; S.adSpent = (S.adSpent || 0) + a.b;
       for (let i = 0; i < leads; i++) schedule(S.min + ri(30, 200) + i * ri(60, 240), 'ads');
       say('ads', [{k: 'in', t: `✅ ${seed ? 'Пост вышел' : 'Объявление одобрено и запущено'}. Списано ${rub(a.b)}.\n\n📊 Итог\nПоказы ${imps.toLocaleString('ru-RU')}\nПереходы в канал ${clicks}\nЗаявки в личку ${leads}`}]);
       adMent('Связка сработала. Текст говорит о боли именно этой аудитории, и показывается там, где эти люди читают. Заявки придут в течение дня, отвечай быстро.');
-      a.st = 0; pinbar(); save(); if (open === 'ads') dock();
+      a.st = 0; a.goal = null; pinbar(); save(); if (open === 'ads') dock();
     }, 1600);
   }
 }
@@ -1064,7 +1197,7 @@ Promise.all([fetch('content.json').then(r => r.json()), fetch('man.json').then(r
   if (!S.me && !S.chats.mentor.msgs.some(m => /Как тебя зовут/.test(m.t || ''))) { S.chats.mentor.msgs.push({k: 'in', t: 'Как тебя зовут? Напиши свое имя внизу.', tm: now()}); S.chats.mentor.unread++; save(); }
   Object.values(S.chats).forEach(ch => { if (ch.type === 'client' && ch.pend == null && ch.dlg && !ch.dlg.done && !S.q.some(e => e.a && e.a.id === ch.id)) schedule(S.min + 20, 'stage', {id: ch.id}); });
   document.documentElement.classList.toggle('m', S.g === 'm');
-  doodle(); bind(); swipeBack(); renderList();
+  doodle(); bind(); swipeBack(); longPress(); renderList();
   if (!S.g) setTimeout(() => notify(S.chats.mentor, S.chats.mentor.msgs[0]), 900);
 }).catch(() => { $('list').innerHTML = '<div class="hint">Не получилось загрузить симулятор. Обнови страницу.</div>'; });
 }
