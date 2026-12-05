@@ -213,7 +213,7 @@ function dock() {
     : `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="stat">📊 Как я иду?</button><button class="c" data-b="how">🔍 Где клиенты?</button><button class="c" data-b="end">🏁 Итоги сейчас</button><button class="c" data-b="reset">🔄 Начать заново</button>${S.rt ? '<button class="c" data-b="skip" style="grid-column:1/-1">⏩ Перемотать до следующего события</button>' : ''}</div></div>`;
   else if (c.type === 'mychannel' && (S.chan.pq || 0) < PACK.length) { const q = PACK[S.chan.pq || 0]; S.chan.pq = S.chan.pq || 0;
     kb = `<div class="kb"><div class="lb">Оформление канала ${S.chan.pq + 1} из ${PACK.length}. ${q[0]}</div>${q[1].map((o, i) => `<button data-k="${i}">${esc(fill(o.replace('{me}', S.me ? S.me.name : 'Я')))}</button>`).join('')}</div>`; }
-  else if (c.type === 'mychannel' && S.chan.askLink) kb = `<div class="kb"><div class="lb">Вставь ссылку на свой открытый канал, например t.me/my_channel. Посты загрузятся сюда как черновик, и подписчики начнут их комментировать</div><button class="c" data-p="link">‹ Назад к темам</button></div>`;
+  else if (c.type === 'mychannel' && S.chan.askLink) kb = `<div class="kb"><div class="lb">Подходит и закрытый канал. Перешли 3–5 своих постов в бот игры, потом нажми «Загрузить». Открытый канал можно подключить ссылкой в поле ниже</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="bot">1. Открыть бот</button><button class="c" data-p="fwd">2. Загрузить посты</button></div><button class="c" data-p="link">‹ Назад к темам</button></div>`;
   else if (c.type === 'mychannel') { const n = (S.chan.pd[day()] || 0), dn = S.chan.done || {};
     const btn = t => `<button data-p="${t[0]}">${dn[t[0]] ? '✓ ' : ''}${t[2]}</button>`;
     kb = n >= 2 ? `<div class="kb"><div class="lb">Сегодня уже ${n} поста. Новый пост можно завтра 🙂</div><button class="c" data-p="check">🔍 Проверь свой канал</button></div>` : !S.chan.more
@@ -249,6 +249,8 @@ function dock() {
     }
     if (x.dataset.k != null) return packStep(+x.dataset.k);
     if (x.dataset.a != null) return adStep(x.dataset.a);
+    if (x.dataset.p === 'bot') return openSimBot();
+    if (x.dataset.p === 'fwd') return loadFromBot();
     if (x.dataset.p === 'link') { S.chan.askLink = !S.chan.askLink; return dock(); }
     if (x.dataset.p === 'check') return checkChan();
     if (x.dataset.p === 'more') { S.chan.more = !S.chan.more; return dock(); }
@@ -620,7 +622,7 @@ function livePosts(d, nid, photos, own) {
     const dt = new Date(p.date), lbl = isNaN(dt) ? '' : dt.getDate() + ' ' + MON[dt.getMonth()];
     if (lbl && lbl !== last) { out.push({k: 'sys', t: lbl}); last = lbl; }
     const ph = photos ? p.photos : [], t = p.text.length > 600 ? p.text.slice(0, 600) + '…' : p.text;
-    out.push({k: 'post', rid: p.id, ch: own ? d.title : niche(nid).biz, fw: own ? '' : d.title, t: t || '📷', v: p.views || '', tm: isNaN(dt) ? '' : String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0'),
+    out.push({k: 'post', rid: p.id, ch: own ? d.title : niche(nid).biz, fw: own ? '' : d.title, t: t || '📷', v: p.views || (own && S.chan ? Math.round(S.chan.subs * (.25 + Math.random() * .15)) : ''), tm: isNaN(dt) ? '' : String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0'),
       img: ph.length === 1 ? ph[0] : '', alb: ph.length > 1 ? ph : null, re: fakeRe(p.text, parseViews(p.views))});
   });
   return out;
@@ -696,6 +698,27 @@ function renderCm() {
 }
 
 /* ---------- подключить свой реальный канал ---------- */
+const SIM_API = 'https://gihmmltajamjstqfcoin.supabase.co/functions/v1/sim-bot';
+function putRealPosts(d, src) {
+  const ch = S.chan, c = S.chats.mych;
+  c.msgs = c.msgs.filter(m => !m.real && !m.realSys);
+  ch.real = {...src, title: d.title}; c.name = d.title; if (d.avatar) c.ava = d.avatar; ch.askLink = false;
+  const posts = livePosts(d, null, 1, true);
+  say('mych', [{k: 'sys', realSys: 1, t: 'Подключен твой канал. Это черновик, в Телеграме ничего не меняется'}, ...posts.map(p => { if (p.k === 'post') { p.pid = ch.np = (ch.np || 0) + 1; p.real = 1; } else p.realSys = 1; return p; })], {quiet: true});
+  posts.filter(p => p.pid).forEach(p => planComments(p.pid, false));
+  $('cName').textContent = c.name; $('cAva').src = c.ava; $('cStatus').textContent = status(c); renderChat('mych'); dock(); save(); renderList();
+}
+function loadFromBot() {
+  const init = TG && TG.initData;
+  if (!init || !canNet()) return toast('Это работает, когда игра открыта в Телеграме');
+  toast('Загружаю посты из бота…');
+  fetch(SIM_API + '?posts=1', {headers: {'x-init-data': init}}).then(x => x.json()).then(d => {
+    if (!d || d.error) return toast('Не получилось. Открой игру заново из бота');
+    if (!d.posts || !d.posts.length) return toast('В боте пока нет постов. Перешли туда 3–5 постов из своего канала');
+    putRealPosts(d, {bot: 1});
+  }).catch(() => toast('Не получилось загрузить. Попробуй позже'));
+}
+function openSimBot() { try { TG && TG.openTelegramLink ? TG.openTelegramLink('https://t.me/simulator_prodazh_bot') : window.open('https://t.me/simulator_prodazh_bot'); } catch (e) {} }
 function connectReal(v) {
   const u = v.trim().replace(/^@|^https?:\/\/t\.me\/(s\/)?/i, '').split(/[/?]/)[0];
   if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return toast('Пришли ссылку вида t.me/имя_канала');
@@ -703,18 +726,12 @@ function connectReal(v) {
   toast('Загружаю канал…');
   fetch(LIVE_API + '?c=' + u).then(x => x.json()).then(d => {
     if (!d || !d.posts) return toast('Канал не найден. Он должен быть открытым');
-    const ch = S.chan, c = S.chats.mych;
-    ch.real = {u, title: d.title}; c.name = d.title; if (d.avatar) c.ava = d.avatar;
-    const sb = parseViews(d.subs || '0'); if (sb) ch.subs = Math.max(ch.subs, Math.round(sb));
-    ch.askLink = false;
-    const posts = livePosts(d, null, 1, true);
-    say('mych', [{k: 'sys', t: 'Подключен твой канал. Это черновик, в Телеграме ничего не меняется'}, ...posts.map(p => { if (p.k === 'post') { p.pid = ch.np = (ch.np || 0) + 1; p.real = 1; } return p; })], {quiet: true});
-    posts.filter(p => p.pid).forEach(p => planComments(p.pid, false));
-    $('cName').textContent = c.name; $('cAva').src = c.ava; $('cStatus').textContent = status(c); dock(); save(); renderList();
+    const sb = parseViews(d.subs || '0'); if (sb) S.chan.subs = Math.max(S.chan.subs, Math.round(sb));
+    putRealPosts(d, {u});
   }).catch(() => toast('Не получилось загрузить. Попробуй позже'));
 }
 function refreshReal() {
-  const ch = S.chan; if (!ch || !ch.real || !canNet() || ch._rf) return; ch._rf = 1;
+  const ch = S.chan; if (!ch || !ch.real || !ch.real.u || !canNet() || ch._rf) return; ch._rf = 1;
   fetch(LIVE_API + '?c=' + ch.real.u).then(x => x.json()).then(d => { const map = {}; (d.posts || []).forEach(p => map[p.id] = p.photos);
     S.chats.mych.msgs.forEach(m => { if (m.rid && map[m.rid]) { const ph = map[m.rid]; m.img = ph.length === 1 ? ph[0] : ''; m.alb = ph.length > 1 ? ph : null; } }); if (d.avatar) S.chats.mych.ava = d.avatar; if (open === 'mych') renderChat('mych'); }).catch(() => {});
 }
