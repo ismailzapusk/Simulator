@@ -12,8 +12,8 @@ const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 const TOK = {
-  f: {pa:'а',pa_el:'ла',pa_g:'ла',sya:'ась',nuzhen:'нужна',prav:'права',pscam:'мошенница',pron:'нее',ca:'а',sib:'сестра',advisor:'мужем',advisor_nom:'муж',zemlyak:'землячке',znak:'знакомая',nastoyash:'настоящая подруга',own:'владелица',pa_ss:'лась'},
-  m: {pa:'',pa_el:'ел',pa_g:'',sya:'ся',nuzhen:'нужен',prav:'прав',pscam:'мошенник',pron:'него',ca:'',sib:'брат',advisor:'братом',advisor_nom:'брат',zemlyak:'земляку',znak:'знакомый',nastoyash:'настоящий брат',own:'владелец',pa_ss:'ся'}
+  f: {pa:'а',pa_el:'ла',pa_g:'ла',sya:'ась',nuzhen:'нужна',prav:'права',pscam:'мошенница',pron:'нее',ca:'а',sib:'сестра',advisor:'мужем',advisor_nom:'муж',zemlyak:'землячке',znak:'знакомая',nastoyash:'настоящая подруга',own:'владелица',pa_ss:'лась',fika:'фики',subn:'подписчица',ona:'она',ee:'ее',oy:'Ой, '},
+  m: {pa:'',pa_el:'ел',pa_g:'',sya:'ся',nuzhen:'нужен',prav:'прав',pscam:'мошенник',pron:'него',ca:'',sib:'брат',advisor:'братом',advisor_nom:'брат',zemlyak:'земляку',znak:'знакомый',nastoyash:'настоящий брат',own:'владелец',pa_ss:'ся',fika:'фика',subn:'подписчик',ona:'он',ee:'его',oy:''}
 };
 const NAMES = {
   f: ['Амина','Патимат','Мадина','Хадижат','Зарема','Аминат','Фатима','Сабина','Луиза','Марьям','Айшат','Камила','Залина','Раяна','Хава','Сафия','Асият','Джамиля','Элина','Нурия'],
@@ -61,6 +61,8 @@ function fresh() {
 }
 function addChat(c) { S.chats[c.id] = {msgs: [], unread: 0, pend: null, dlg: null, last: S.min, ...c}; S.order.unshift(c.id); return S.chats[c.id]; }
 function touch(id) { S.chats[id].last = S.min; S.order = [id, ...S.order.filter(x => x !== id)]; }
+const NG = {f: ['auto', 'renovation', 'cargo'], m: ['women_coach', 'brows', 'fitness', 'driving', 'abayas']};
+const nichesG = () => C.niches.filter(n => !NG[g() || 'f'].includes(n.id));
 function newName() { const n = rnd(NAMES[g()].filter(x => !S.names.includes(x))) || rnd(NAMES[g()]); S.names.push(n); return n; }
 function pickSit(slot, path, nid) {
   let pool = C.situations.filter(s => s.slot === slot && (s.gender === 'any' || s.gender === g()) && (!path || s.path === path));
@@ -107,7 +109,7 @@ function renderList() {
   const L = $('list'); const q = $('srch').value.trim().toLowerCase();
   $('lhead').querySelector('h1').innerHTML = `Симулятор продаж<div style="font-size:13px;color:var(--mute);font-weight:400;margin-top:1px">День ${Math.min(day(), DAYS)} из ${DAYS} · ${now()} · ${rub(S.money)}</div>`;
   if (searching || tab === 2) {
-    const res = C.niches.filter(n => !q || (n.title + ' ' + n.biz + ' ' + n.group).toLowerCase().includes(q));
+    const res = nichesG().filter(n => !q || (n.title + ' ' + n.biz + ' ' + n.group).toLowerCase().includes(q));
     L.innerHTML = (q || tab === 2 ? '' : '<div class="hint">Ищи бизнесы по нише. Например арабский, хиджабы, мед, недвижимость, ремонт</div>')
       + (res.length ? `<div class="sec-h">${q ? 'Глобальный поиск' : 'Каналы'}</div>` + res.map(n => `<button class="row" data-ch="${n.id}"><img class="av" src="${U(M.logo[n.id])}" alt=""><div class="tx"><div class="l1"><b>${esc(n.biz)}</b></div><div class="l2"><span class="pv">${subs(n)} подписчиков · ${esc(n.title)}</span>${S.contacted[n.id] ? '<span class="badge mu">✓</span>' : ''}</div></div></button>`).join('') : '<div class="hint">Ничего не нашлось. Попробуй другое слово</div>');
     return;
@@ -126,7 +128,7 @@ function renderList() {
 const subs = n => (900 + hash(n.id) % 14000).toLocaleString('ru-RU');
 
 /* ---------- чат ---------- */
-const STO = {thumbs: ['o:thumbs', 'o:check', 'd:ok', 'd:daypyat'], heart: ['o:heart', 'd:lyublyu'], joy: ['o:trophy', 'o:fire', 'd:daypyat', 'd:lyublyu'], dua: ['o:lantern', 'o:moon', 'd:inshaallah'], tea: ['o:tea', 'o:coffee', 'd:chai'], angry: ['o:storm', 'd:oyvse', 'd:nutakoe'], think: ['o:question', 'o:hourglass', 'd:podumayu', 'd:posovetuyus', 'd:SPOUSE'], money: ['o:moneybag', 'o:coin', 'd:skolko', 'd:skidka'], cry: ['o:heart_broken', 'd:dorogo'], sad: ['o:heart_broken', 'd:dorogo', 'd:nutakoe'], sleep: ['o:web', 'd:spryatalsya'], surprise: ['o:excl', 'd:skolko', 'd:ne_ponyal'], tired: ['o:batt_empty', 'd:bezsil'], no: ['o:cross', 'd:nutakoe', 'd:oyvse']};
+const STO = {thumbs: ['o:thumbs', 'o:check', 'd:ok', 'd:daypyat'], heart: ['o:heart', 'd:lyublyu'], joy: ['o:trophy', 'o:fire', 'd:daypyat', 'd:lyublyu'], dua: ['o:lantern', 'o:moon', 'd:inshaallah'], tea: ['o:tea', 'o:coffee', 'd:chai'], angry: ['o:storm', 'd:oyvse', 'd:nutakoe'], think: ['o:question', 'o:hourglass', 'd:podumayu', 'd:posovetuyus'], money: ['o:moneybag', 'o:coin', 'd:skolko', 'd:skidka'], cry: ['o:heart_broken', 'd:dorogo'], sad: ['o:heart_broken', 'd:dorogo', 'd:nutakoe'], sleep: ['o:web', 'd:spryatalsya'], surprise: ['o:excl', 'd:skolko', 'd:ne_ponyal'], tired: ['o:batt_empty', 'd:bezsil'], no: ['o:cross', 'd:nutakoe', 'd:oyvse']};
 const stk = k => { const o = [...(STO[k] || ['o:thumbs']), ...(M.st[g()][k] ? [k, k] : [])]; return rnd(o).replace('SPOUSE', g() === 'f' ? 'muzh_podumaem' : 'zhena_ne_razreshila'); };
 const DOODLE = ['salam', 'ok', 'daypyat', 'lyublyu', 'oplata', 'alhamdu', 'inshaallah', 'juma', 'chai', 'popcorn', 'molchit', 'skrin', 'otpravil', 'otzyv', 'kruto', 'schitayu', 'ceny', 'rabotayu', 'ishu', 'sabr', 'gorit', 'bezsil', 'skolko', 'dorogo', 'skidka', 'besplatno', 'podumayu', 'posovetuyus', 'opyat_podumayu', 'opyat_skidka', 'ne_ponyal', 'nutakoe', 'oyvse', 'stesnyayus', 'spryatalsya', 'neznayu', 'tapok', 'podushka', 'venik', 'vstavay', 'komissiya', 'podskazka', 'smotri', 'ya_prodala', 'tsvety', 'semeyny', 'mozhno_kurs', 'muzh_podumaem', 'zhena_ne_razreshila'];
 const OBJ = ['thumbs', 'check', 'cross', 'heart', 'heart_broken', 'fire', 'trophy', 'rocket', 'handshake', 'coffee', 'tea', 'question', 'excl', 'hourglass', 'alarm', 'bulb', 'sun', 'storm', 'moneybag', 'coin', 'gift', 'key', 'target', 'peak', 'lantern', 'moon', 'dates', 'web'];
@@ -328,7 +330,7 @@ function single(id, s) {
 }
 function newClientChat(path, extra = {}) {
   const id = 'c' + Date.now() + ri(10, 99), name = newName();
-  return addChat({id, type: 'client', name, ava: U(rnd(g() === 'f' ? M.avf : M.avm)), friend: rnd(NAMES[g()].filter(x => x !== name)), niche: extra.niche || rnd(C.niches).id, path, ...extra});
+  return addChat({id, type: 'client', name, ava: U(rnd(g() === 'f' ? M.avf : M.avm)), friend: rnd(NAMES[g()].filter(x => x !== name)), niche: extra.niche || rnd(nichesG()).id, path, ...extra});
 }
 const EV = {
   unsub({n}) { if (!S.chan) return; S.chan.subs = Math.max(0, S.chan.subs - n); say('mych', [{k: 'sys', t: `${n} подписчиков отписались. В канале мало полезных постов`}], {quiet: true}); },
@@ -337,14 +339,28 @@ const EV = {
   sub() { if (S.done) return; if (S.chan) S.chan.leads = (S.chan.leads || 0) + 1; const c = newClientChat('sub'); startDialog(c, 'sub', pickSit('open', 'sub')); },
   pity() { if (S.done) return; const c = newClientChat('pity'); S.pityChat = c.id; single(c.id, pickSit('pity')); },
   stage({id}) { if (S.chats[id]) deliver(id); },
+  close({id}) {
+    const c = S.chats[id]; if (!c || !c.dlg || c.dlg.done !== 'closing') return;
+    const amt = scale(c, 25000), D = S.daily[day() - 1] || (S.daily[day() - 1] = {m: 0, s: 0, l: 0});
+    c.dlg.done = 'sale'; c.paid = amt; S.money += amt; S.sales++; D.m += amt; D.s++;
+    say(id, [{k: 'in', t: rnd(['Подумали и решили попробовать с вами. Куда перевести?', 'Мы обсудили, давайте начнем. Пришлите реквизиты', `Я все взвесил${g() === 'f' ? 'а' : ''}, готовы начать. Как оплатить?`])}, {k: 'sys', t: `Оплата получена ✅ ${rub(amt)}`}]);
+    if (open === id) flyCoins(Math.min(8, 2 + Math.round(amt / 5000)));
+    if (S.sales >= 2 && !S.chan) setTimeout(unlockChan, 2500);
+    afterSale(id);
+  },
   cons({id, tag}) { const s = C.situations.find(x => x.slot === 'consequence' && x.trigger === tag); if (s && S.chats[id]) single(id, s); },
   trouble({id}) { if (!S.chats[id] || S.chats[id].pend) return; let s; for (let i = 0; i < 6 && (!s || s.id === 'hard_comments'); i++) s = pickSit('hard'); if (s.id !== 'hard_comments') single(id, s); },
   gm({d}) { say('mentor', [{k: 'sys', t: `День ${d}`}, {k: 'in', t: `Доброе утро ☀️ Силы восстановились до ${S.energy}%.`}], {quiet: true}); },
   morning() { if (S.done) return; if (S.ref) for (let i = 0; i < ri(1, 2); i++) schedule(S.min + ri(30, 600), 'ref'); if (S.chan) schedule(S.min + ri(60, 500), 'sub'); },
   nudge() { if (S.cold === 0) say('mentor', [{k: 'in', t: 'Пока никто не пишет? Так и бывает в начале 🙂 Нажми поиск сверху в списке чатов, найди каналы бизнесов и напиши владельцам. Посмотри их посты, чтобы понять, что у них не так.'}]); },
-  help() { if (S.done || S.sales) return; say('mentor', [{k: 'in', t: 'Вижу, что пока не получается продать 🤍 Я рассказал о тебе одной знакомой, у нее свой бизнес. Скоро напишет, постарайся не упустить.'}]); schedule(S.min + ri(30, 90), 'ref'); },
+  help() { if (S.done || S.sales) return; say('mentor', [{k: 'in', t: `Вижу, что пока не получается продать 🤍 Я рассказал о тебе ${g() === 'f' ? 'одной знакомой, у нее' : 'одному знакомому, у него'} свой бизнес. Скоро напишет, постарайся не упустить.`}]); schedule(S.min + ri(30, 90), 'ref'); },
   tip() { say('mentor', [{k: 'in', t: rnd(['Совет дня. Отвечай быстро, особенно людям из рекламы. Первые минуты самые горячие 🔥', 'Совет дня. Перед ценой всегда покажи пользу. Цена без ценности почти всегда «дорого».', 'Совет дня. Помогать можно, но давай бесплатный материал, а не свое личное время 🤍'])}]); }
 };
+function afterSale(id) {
+  if (Math.random() < .5) schedule(S.min + ri(1, 2) * 1440 + ri(-120, 240), 'trouble', {id});
+  if (!S.ref) { S.ref = true; S.refLeft = 4; say('mentor', [{k: 'in', t: 'Первая продажа! МашаАллах 🎉 Довольные клиенты рассказывают знакомым. Скоро тебе начнут писать по рекомендации.'}]); schedule(S.min + ri(180, 420), 'ref'); }
+  else if (S.refLeft > 0 && Math.random() < .6) { S.refLeft--; schedule(S.min + ri(240, 1440), 'ref'); }
+}
 async function answer(id, a, own) {
   const c = S.chats[id], s = sit(c.pend.sid), e = ex(c);
   busy = true; $('bottom').innerHTML = ''; dockLite();
@@ -367,7 +383,7 @@ async function answer(id, a, own) {
   if (open === id) renderChat(id);
   // статистика
   let amt = a.money < 0 && c.paid ? -c.paid : c.dlg ? scale(c, a.money) : a.money, failSale = false;
-  if (amt > 0 && c.dlg && !c.dlg.done && ['open', 'niche', 'price', 'doubt', 'trust'].includes(s.slot) && Math.random() > Math.max(.5, Math.min(.92, .55 + S.trust / 250))) { failSale = true; amt = 0; }
+  if (amt > 0 && c.dlg && !c.dlg.done && ['open', 'niche', 'price', 'doubt', 'trust'].includes(s.slot) && Math.random() > (a.is_best ? (S.trust < 40 ? .9 : 1) : Math.max(.4, Math.min(.85, .45 + S.trust / 250)))) { failSale = true; amt = 0; }
   S.money += amt; S.trust = Math.max(0, Math.min(100, S.trust + a.trust)); S.energy = Math.min(100, S.energy + a.energy - 3);
   const D = S.daily[day() - 1] || (S.daily[day() - 1] = {m: 0, s: 0, l: 0}); D.m += amt;
   if (amt > 0) { S.sales++; D.s++; if (open === id) flyCoins(Math.min(8, 2 + Math.round(amt / 5000))); }
@@ -386,7 +402,7 @@ async function answer(id, a, own) {
   for (const k of got) await award(k);
   // исход
   c.pend = null;
-  const lostWords = /Ответа нет|вышел из чата|купил у другого|поищу кого|Тогда не надо|Всего доброго|Ну и пойду|удачи|так и не|затих|больше не писал|за беспокойство|не нужно/i;
+  const lostWords = /Ответа нет|вышел из чата|купил у другого|поищу кого|Тогда не надо|Всего доброго|Ну и пойду|(^|[^а-яё])удачи|так и не|затих|больше не писал|за беспокойство|(^|[^а-яё])не нужно/i;
   if (s.slot === 'pity') { if (a.tag === 'gave' || a.tag === 'boundary') schedule(S.min + 1440 * 2 - 120, 'cons', {id, tag: a.tag === 'gave' ? 'gave' : 'boundary'}); }
   else if (c.dlg && !c.dlg.done && ['open', 'niche', 'price', 'doubt', 'trust'].includes(s.slot)) {
     const d = c.dlg;
@@ -395,14 +411,15 @@ async function answer(id, a, own) {
       say(id, [{k: 'sys', t: 'Через пару часов'}, {k: 'in', t: rnd(['Знаете, мы все таки решили пока подождать. Спасибо вам 🙏', 'Мы посоветовались и выбрали другого специалиста, извините', 'Сейчас не лучшее время по деньгам, вернусь позже'])}, {k: 'sys', t: 'Клиент не купил. Так бывает даже после хорошего разговора'}]);
     } else if (a.is_best && s.slot === 'open' && d.path === 'cold' && !s.client_message && Math.random() < .2) {
       d.done = 'lost'; say(id, [{k: 'sys', t: 'Больше ответа не было. Так бывает, это не про тебя. Пиши следующим'}]);
+    } else if (amt > 0 && a.mini && d.i + 1 < d.seq.length) {
+      c.paid = (c.paid || 0) + amt; say(id, [{k: 'sys', t: `Оплата получена ✅ ${rub(amt)}. Клиент присматривается к большой услуге`}]); d.i++; schedule(S.min + ri(60, 240) * niche(c.niche).speed, 'stage', {id});
     } else if (amt > 0) {
-      d.done = 'sale'; c.paid = amt; say(id, [{k: 'sys', t: `Оплата получена ✅ ${rub(amt)}`}]);
-      if (Math.random() < .5) schedule(S.min + ri(1, 2) * 1440 + ri(-120, 240), 'trouble', {id});
-      if (!S.ref) { S.ref = true; S.refLeft = 6; say('mentor', [{k: 'in', t: 'Первая продажа! МашаАллах 🎉 Довольные клиенты рассказывают знакомым. Скоро тебе начнут писать по рекомендации.'}]); schedule(S.min + ri(180, 420), 'ref'); }
-      else if (S.refLeft > 0 && Math.random() < .6) { S.refLeft--; schedule(S.min + ri(240, 1440), 'ref'); }
-    } else if (a.kind === 'rescuer' && amt === 0 && (s.slot === 'open' || s.slot === 'niche')) {
+      d.done = 'sale'; c.paid = (c.paid || 0) + amt; say(id, [{k: 'sys', t: `Оплата получена ✅ ${rub(amt)}`}]); afterSale(id);
+    } else if (a.is_best && d.i + 1 >= d.seq.length) {
+      d.done = 'closing'; schedule(S.min + ri(40, 180) * niche(c.niche).speed, 'close', {id});
+    } else if (a.kind === 'rescuer' && amt === 0 && a.trust > 0 && a.exit !== true) {
       d.done = 'free'; say(id, [{k: 'sys', t: 'Договорились работать бесплатно. Денег не будет'}]);
-    } else if (a.trust <= -15 || a.kind === 'silent' || (a.kind === 'shy' && a.fear !== 'dengi') || lostWords.test(a.reaction)) {
+    } else if (a.exit === true || (a.exit !== false && (a.trust <= -15 || a.kind === 'silent' || (a.kind === 'shy' && a.fear !== 'dengi') || lostWords.test(a.reaction)))) {
       d.done = 'lost'; S.lost++; D.l++; say(id, [{k: 'sys', t: 'Клиент ушел'}]);
     } else if (d.i + 1 < d.seq.length) { d.i++; schedule(S.min + ri(25, 90) * niche(c.niche).speed, 'stage', {id}); }
     else { d.done = 'lost'; S.lost++; D.l++; say(id, [{k: 'sys', t: 'Клиент сказал «я подумаю» и пропал'}]); }
@@ -1180,7 +1197,7 @@ function bind() {
 
 }
 
-if (location.hash === '#debug') window.__sim = {adv: m => advance(m), st: () => S, sit: id => sit(id), chan: () => unlockChan(), post: k => post(k), ev: n => EV[n]()};
+if (location.hash === '#debug') window.__sim = {adv: m => advance(m), st: () => S, sit: id => sit(id), chan: () => unlockChan(), post: k => post(k), ev: n => EV[n](), skip: () => skipTime(), ans: (id, f) => { const c = S.chats[id], x = sit(c.pend.sid).answers; return answer(id, f ? x.find(f) : x.find(y => y.is_best)); }};
 const TG = window.Telegram && window.Telegram.WebApp;
 const tu = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
 const TGU = tu ? {name: tu.first_name || 'Друг', last: tu.last_name || '', username: tu.username || '', photo: tu.photo_url || '', id: tu.id} : null;
