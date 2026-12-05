@@ -133,7 +133,7 @@ function bubble(m, last, isNew) {
   const nw = isNew ? ' new' : '';
   if (m.k === 'sys') return `<div class="sys${nw}">${esc(m.t)}</div>`;
   if (m.k === 'st') return `<img class="sticker${m.out ? ' out' : ''}${nw}" src="${stSrc(m.t)}" alt="Стикер">`;
-  if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${m.fw ? `<div class="fh">Переслано из ${esc(m.fw)}</div>` : ''}${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div>${m.re ? `<div class="rx">${Object.entries(m.re).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div>` : ''}${m.pid != null ? `<button class="cmb" data-pid="${m.pid}">${SV.cm || '💬'}<span>${cmLabel(m.pid)}</span>${(S.chan && S.chan.cm && (S.chan.cm[m.pid] || []).some(x => x.q && !x.ans)) ? '<i></i>' : ''}<b>›</b></button>` : m.k === 'post' && m.fw != null ? `<div class="cmb ro"><span>${cmLabel(null, m.t)}</span></div>` : ''}</div>`;
+  if (m.k === 'post') return `<div class="msg post${nw}">${m.img ? `<img src="${U(m.img)}" alt="">` : ''}${m.alb && m.alb.length ? `<div class="alb">${m.alb.map(x => `<img src="${U(x)}" alt="">`).join('')}</div>` : ''}<div class="pb"><b>${esc(m.ch)}</b>${m.fw ? `<div class="fh">Переслано из ${esc(m.fw)}</div>` : ''}${esc(m.t)}<span class="tm">${SV.eye}${m.v} ${m.tm}</span></div>${m.re ? `<div class="rx">${Object.entries(m.re).map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</div>` : ''}${m.pid != null ? `<button class="cmb" data-pid="${m.pid}">${SV.cm || '💬'}<span>${cmLabel(m.pid)}</span>${(S.chan && S.chan.cm && (S.chan.cm[m.pid] || []).some(x => !x.ans)) ? '<i></i>' : ''}<b>›</b></button>` : m.k === 'post' && m.fw != null ? `<div class="cmb ro"><span>${cmLabel(null, m.t)}</span></div>` : ''}</div>`;
   if (m.k === 'fwd') return `<div class="msg fwd${last ? ' tl' : ''}${nw}"><div class="fh">Переслано от Наставник</div><span class="stars">${'★'.repeat(m.s)}${'☆'.repeat(3 - m.s)}</span> <b>${esc(m.h)}</b>${m.ch ? `\n<span style="color:var(--mute);font-size:14px">${esc(m.ch)}</span>` : ''}\n${esc(m.t)}${m.b ? `<blockquote class="cl">Сильнее было бы так:\n${esc(m.b)}</blockquote>` : ''}<span class="tm">${m.tm}</span></div>`;
   const out = m.k === 'out';
   return `<div class="msg ${out ? 'out' : 'in'}${last ? ' tl' : ''}${nw}">${esc(m.t)}${m.r ? `<span class="react">${m.r}</span>` : ''}<span class="tm">${m.tm}${out ? (m.read ? SV.ck2 : SV.ck1) : ''}</span></div>`;
@@ -168,7 +168,7 @@ async function animate(id, list) {
 }
 const status = c => c.type === 'mentor' ? 'бот' : c.type === 'ads' ? 'бот' : c.type === 'channel' ? `${subs(niche(c.niche))} подписчиков` : c.type === 'mychannel' ? `${S.chan.subs} подписчиков` : (c.dlg ? fill(niche(c.niche).who) + ' · ' : '') + (c.pend || (c.dlg && !c.dlg.done) ? 'в сети' : 'был' + (g() === 'f' ? 'а' : '') + ' недавно');
 function pinbar() {
-  const pb = $('pinbar'); if (!S.g) { pb.style.display = 'none'; $('msgs').classList.add('nopin'); return; }
+  const pb = $('pinbar'), oc = open && S.chats[open]; if (!S.g || (oc && (oc.type === 'channel' || oc.type === 'mychannel'))) { pb.style.display = 'none'; $('msgs').classList.add('nopin'); return; }
   pb.style.display = ''; $('msgs').classList.remove('nopin');
   pb.innerHTML = `<div class="ln"></div><div class="pt"><b>Закреплённое сообщение · День ${Math.min(day(), DAYS)}, ${now()}</b>
     <div class="stats"><span><img src="${ic('coin')}" alt="Деньги">${rub(S.money)}</span><span><img src="${ic(S.trust >= 30 ? 'heart' : 'heart_broken')}" alt="Доверие">${Math.max(0, Math.min(100, S.trust))}%</span><span><img src="${ic(S.energy > 35 ? 'batt_full' : 'batt_empty')}" alt="Силы">${Math.max(0, S.energy)}%</span></div></div>
@@ -616,6 +616,10 @@ const REAL = {arabic: ['markaz_al_hidaya', 1], tajweed: ['tadjved', 1], fiqh: ['
   english: ['al_taj_school_man', 1], kids_online: ['adele_school', 1], marketplaces: ['islamzagamaev', 0], sales_mentor: ['dnevnikislamaa', 0], relations: ['islam_semua', 1], women_coach: ['sestram', 0], fitness: ['missmuslima', 0],
   hijabs: ['am1na_hijab', 0], abayas: ['bazovayaodejda', 0], atelier: ['munibaaru', 0], perfume: ['asiyabantik2', 1], books: ['mahmudiya', 1], honey: ['marbisano', 0],
   hajj: ['manasiktrevel', 1], halal_travel: ['visahijra', 1], hijama: ['lechenieposunneonlain', 0], catering: ['mamadu_pekarnya', 0], installment: ['muslimdesk', 0], invest: ['nurfinance', 1], charity: ['kolos_rahma', 1], mosque: ['islam4umma', 1]};
+Object.assign(REAL, {ege: ['muslim_school_online', 1], china: ['islamzagamaev', 0], avito: ['dnevnikislamaa', 0], nutrition: ['missmuslima', 0], kamis: ['muslimdesk', 0], kids_clothes: ['bazovayaodejda', 0],
+  cosmetics: ['asiyabantik2', 1], meat: ['mamadu_pekarnya', 0], wedding: ['islam_semua', 1], brows: ['sestram', 0], confectioner: ['mamadu_pekarnya', 0], freelance: ['dnevnikislamaa', 0], lawyer: ['muslimdesk', 0],
+  driving: ['muslimdesk', 0], auto: ['muslimdesk', 0], cargo: ['islamzagamaev', 0], kids_center: ['young_muslim_center', 1], handmade: ['bazovayaodejda', 0], renovation: ['muslimdesk', 0], interior: ['muslimdesk', 0],
+  furniture: ['muslimdesk', 0], resale: ['muslimdesk', 0], newbuild: ['muslimdesk', 0], rent: ['muslimdesk', 0], country: ['muslimdesk', 0], commercial: ['muslimdesk', 0]});
 const HARAM = /алкогол|вино|вина\b|пиво|коньяк|водк|виски|свинин|бекон|казино|ставк[аи] на|букмекер|18\+|секс|интим|гороскоп|таро|эзотер|ипотек|кредит|займ|лотере|мухомор/i;
 const LIVE = {};
 try { const z = JSON.parse(localStorage.getItem('kp_live') || '{}'); Object.keys(z).forEach(k => { if (Date.now() - z[k].t < 2 * 3600e3) LIVE[k] = z[k].p; }); } catch (e) {}
@@ -676,29 +680,46 @@ function openCm(pid) {
   cmOpen = +pid; const v = $('v-cm'); v.classList.remove('off'); $('v-chat').classList.add('under'); renderCm();
 }
 function closeCm() { cmOpen = null; $('v-cm').classList.add('off'); $('v-chat').classList.remove('under'); if (open === 'mych') renderChat('mych'); }
+let cmSel = null;
+function cmOpts(c) {
+  const fk = g() === 'f' ? 'фики' : 'фика';
+  if (c.troll) return [['Спасибо, что пишете честно 🤍 Здесь в основном польза, о своих услугах пишу редко', 3, 'Спокойный ответ без обиды. Остальные подписчики видят, что ты уверен' + (g() === 'f' ? 'а' : '') + ' в себе.'],
+    ['Каждый имеет право на мнение', 2, 'Не грубо, но разговор повис. Лучше спокойно объяснить, что в канале в основном польза.'],
+    ['Не нравится, можете отписаться', 1, 'Грубость в комментариях видят все. Так уходят не только критики, но и тихие читатели.']];
+  if (c.q) return [[c.q === 'price' ? fill('Написал{pa} вам в личку 🤍 Там удобнее рассказать, что входит') : fill('Да, с радостью! Написал{pa} вам в личку, обсудим 🤍'), 3, 'Ты перевел' + (g() === 'f' ? 'а' : '') + ' в личку. Там можно спокойно узнать задачу и только потом назвать цену.'],
+    [c.q === 'price' ? 'Зависит от задачи. Напишите в личку, расскажу' : 'Да, пишите в личку', 2, 'Неплохо, но человеку снова нужно делать шаг. Сильнее написать первым самому.'],
+    [c.q === 'price' ? 'Цена от 20 000 ₽, пишите' : 'Да, берем всех. Пишите в лс', 1, c.q === 'price' ? 'Цена в комментариях без ценности пугает. Человек видит сумму и уходит молча.' : '«Берем всех» звучит как конвейер. Лучше пригласить в личку и узнать нишу.']];
+  if (/подробнее|продолжени/i.test(c.t)) return [['Конечно! Ин ша Аллах завтра выйдет отдельный пост об этом 🤍 А что именно интересно?', 3, 'Ты пообещал' + (g() === 'f' ? 'а' : '') + ' продолжение и спросил' + (g() === 'f' ? 'а' : '') + ', что важно. Так рождаются темы для постов, которые ждут.'],
+    ['Все есть в посте', 1, 'Человек проявил интерес, а получил отказ. В следующий раз он промолчит.'],
+    ['Хорошо, напишу', 2, 'Нормально, но можно теплее и спросить, что именно интересно.']];
+  return [[`БаракаЛлаху ${fk} 🤍 А что из этого вам ближе всего?`, 3, 'Вопрос в ответ продолжает разговор. Живые комментарии поднимают охват поста.'],
+    ['Спасибо 🤍', 2, 'Вежливо, но разговор закончился. Задай вопрос, и человек ответит.'],
+    ['👍', 1, 'Подписчик старался и написал, а получил значок. Ответь словами, тепло.']];
+}
+function cmReply(c, text, stars, fb, best) {
+  const ch = S.chan; c.ans = text;
+  if (c.troll && stars === 1) { const lost = ri(3, 8); ch.subs = Math.max(0, ch.subs - lost); S.trust = Math.max(0, S.trust - 3); toast(`−${lost} подписчиков`); }
+  if (c.q && (stars === 3 || /личк|лс\b/i.test(text))) { schedule(S.min + ri(5, 30), 'sub'); toast('Человек ждет тебя в личке 🔥'); }
+  if (stars === 3) S.trust = Math.min(100, S.trust + 1);
+  say('mentor', [{k: 'fwd', s: stars, h: stars === 3 ? 'Сильный ответ' : stars === 1 ? 'Так подписчиков теряют' : 'Можно сильнее', ch: 'Комментарий в канале: «' + c.t.slice(0, 50) + '»', t: fb, b: stars === 3 ? '' : best}], {quiet: true});
+  cmSel = null; advance(5); save(); renderCm(); renderList();
+}
 function renderCm() {
   const ch = S.chan, list = (ch.cm && ch.cm[cmOpen]) || [], p = S.chats.mych.msgs.find(m => m.pid === cmOpen);
+  if (cmSel == null || !list[cmSel] || list[cmSel].ans) { cmSel = list.findIndex(c => !c.ans && (c.q || c.troll)); if (cmSel < 0) cmSel = list.findIndex(c => !c.ans); if (cmSel < 0) cmSel = null; }
   $('cmTitle').textContent = list.length ? list.length + ' ' + plural(list.length, 'комментарий', 'комментария', 'комментариев') : 'Комментарии';
   $('cmMsgs').innerHTML = (p ? bubble({...p, pid: null}, true) : '') + '<div class="sys">Начало обсуждения</div>' +
-    (list.map((c, i) => `<div class="cmrow"><span class="cav" style="background:${c.col}">${esc(c.n[0])}</span><div class="msg in tl"><b class="cn" style="color:${c.col}">${esc(c.n)}</b>${esc(c.t)}<span class="tm">${c.tm}</span></div></div>` +
-      (c.ans ? `<div class="msg out tl"><div class="rq" style="border-color:${c.col}"><b style="color:${c.col}">${esc(c.n)}</b>${esc(c.t.slice(0, 40))}</div>${esc(c.ans)}<span class="tm">${c.tm}</span></div>` : '')).join('') || '<div class="sys">Пока нет комментариев</div>');
-
-  const i = list.findIndex(c => (c.q || c.troll) && !c.ans), c = list[i];
-  let kb = '';
+    (list.map((c, i) => `<div class="cmrow${i === cmSel ? ' sel' : ''}"><span class="cav" style="background:${c.col}">${esc(c.n[0])}</span><div class="msg in tl"><b class="cn" style="color:${c.col}">${esc(c.n)}</b>${esc(c.t)}<span class="tm">${c.tm}</span></div></div>` +
+      (c.ans ? `<div class="msg out tl"><div class="rq" style="border-color:${c.col}"><b style="color:${c.col}">${esc(c.n)}</b>${esc(c.t.slice(0, 40))}</div>${esc(c.ans)}<span class="tm">${c.tm}</span></div>` : `<button class="cmans" data-r="${i}">${i === cmSel ? 'Отвечаешь' : 'Ответить'}</button>`)).join('') || '<div class="sys">Пока нет комментариев</div>');
+  $('cmMsgs').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { cmSel = +b.dataset.r; renderCm(); });
+  const c = cmSel != null ? list[cmSel] : null;
   if (c) {
-    const o = c.troll ? [['Спасибо, что пишете честно 🤍 Здесь в основном польза, о своих услугах пишу редко', 1], ['Не нравится, можете отписаться', 0]]
-      : c.q === 'price' ? [[fill('Написал{pa} вам в личку 🤍 Там удобнее рассказать, что входит'), 1], ['Цена от 20 000 ₽, пишите', 0]]
-      : [[fill('Да, с радостью! Написал{pa} вам в личку, обсудим 🤍'), 1], ['Да, берем всех. Пишите в лс', 0]];
-    kb = `<div class="kb"><div class="lb">Ответь на комментарий ${esc(c.n)}</div>${o.map((x, k) => `<button data-c="${k}">${esc(x[0])}</button>`).join('')}</div>`;
-    $('cmBot').innerHTML = kb;
-    $('cmBot').querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
-      const x = o[+b.dataset.c]; c.ans = x[0];
-      if (c.troll) { if (!x[1]) { const lost = ri(3, 8); ch.subs = Math.max(0, ch.subs - lost); toast(`−${lost} подписчиков. Грубость в комментариях видят все`); S.trust = Math.max(0, S.trust - 3); } else { S.trust = Math.min(100, S.trust + 2); toast('Спокойный ответ. Подписчики это видят 👍'); } }
-      else if (x[1]) { schedule(S.min + ri(5, 30), 'sub'); toast('Человек ждет тебя в личке 🔥'); }
-      else { setTimeout(() => say('mentor', [{k: 'in', t: c.q === 'price' ? 'Цену в комментариях лучше не писать. Человек видит сумму без ценности и уходит молча. Переводи в личку и там сначала спроси о его задаче 🤍' : 'Ответ «берем всех» звучит как конвейер. Лучше пригласить в личку и там узнать нишу и задачу.'}]), 800); }
-      advance(5); save(); renderCm();
-    });
-  } else $('cmBot').innerHTML = `<div class="ibar"><div class="fld pillb"><textarea rows="1" placeholder="Комментарий" readonly></textarea></div></div>`;
+    const o = shuffle(cmOpts(c)), best = cmOpts(c)[0][0];
+    $('cmBot').innerHTML = `<div class="kb"><div class="lb">Ответ для ${esc(c.n)}. Выбери или напиши свой</div>${o.map((x, k) => `<button data-c="${k}">${esc(x[0])}</button>`).join('')}</div>
+      <div class="ibar"><div class="fld pillb"><textarea id="cmTa" rows="1" placeholder="Свой ответ"></textarea></div><button class="mic go" id="cmSend">${SV.send}</button></div>`;
+    $('cmBot').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const x = o[+b.dataset.c]; cmReply(c, x[0], x[1], x[2], best); });
+    $('cmSend').onclick = () => { const v = $('cmTa').value.trim(); if (v.length < 2) return toast('Напиши ответ или выбери вариант'); cmReply(c, v, 2, 'Свой ответ засчитан 👍 Сравни с сильным вариантом и возьми из него то, чего не хватает.', best); };
+  } else $('cmBot').innerHTML = `<div class="kb"><div class="lb">${list.length ? 'На все комментарии есть ответы. Новые появятся сами' : 'Комментарии появятся, когда подписчики прочитают пост'}</div></div>`;
   setTimeout(() => { $('cmMsgs').style.paddingBottom = ($('cmBot').offsetHeight + 14) + 'px'; $('cmMsgs').scrollTop = 1e6; }, 30);
 }
 
@@ -802,16 +823,16 @@ function openChannel(nid) {
     const tail = fk === 'noprice' ? '\n\nЦены пишите в личку 💌' : fk === 'nocta' ? '' : '\n\nЗапись и заказ через администратора';
     c.msgs = [{k: 'sys', t: `Канал · ${n.thing}`}, {k: 'sys', t: d1},
       {k: 'post', ch: n.biz, t: n.p1 + tail, v: v(), tm: '10:02'},
-      {k: 'post', ch: n.biz, t: fk === 'photos' ? '✨✨✨' : n.p2 + (fk === 'noprice' ? '\nСтоимость в лс' : ''), v: v(), tm: '14:37', alb: all.slice(0, 4)}];
+      {k: 'post', ch: n.biz, t: fk === 'photos' ? '✨✨✨' : n.p2 + (fk === 'noprice' ? '\nСтоимость в лс' : ''), v: v(), tm: '14:37'}];
     if (fk === 'aboutus') c.msgs.push({k: 'post', ch: n.biz, t: 'Мы работаем уже 7 лет. Мы лучшие в городе. Мы ценим качество и наших сотрудников 💼', v: v(), tm: '16:20'});
     c.msgs.push({k: 'sys', t: d2});
     if (fk !== 'noreviews') c.msgs.push({k: 'post', ch: n.biz, t: 'Отзыв 💬\n«БаракаЛлаху фикум, все очень понравилось! Обязательно вернемся»', v: v(), tm: '18:15'});
     if (fk !== 'nocta') c.msgs.push({k: 'post', ch: n.biz, t: 'По всем вопросам пишите администратору 👇', v: v(), tm: '20:41'});
-    if (fk === 'photos') c.msgs.push({k: 'post', ch: n.biz, t: '🔥', v: v(), tm: '21:03', alb: all.slice(4, 6)});
     S.chats[id] = c;
   }
   searching = false; $('lhead').classList.remove('s'); $('srch').value = '';
   open = id; const c = S.chats[id];
+  c.msgs = c.msgs.filter(m => !(m.k === 'post' && m.alb && m.alb.length && !/^https?:/.test(m.alb[0]) && m.t.length < 4)); c.msgs.forEach(m => { if (m.alb && m.alb.length && !/^https?:/.test(m.alb[0])) m.alb = null; });
   $('cAva').src = c.ava; $('cAva').className = ''; $('cAva').style.cssText = 'width:46px;height:46px';
   $('cName').textContent = c.name; $('cStatus').textContent = status(c);
   $('pinbar').style.display = 'none'; $('msgs').classList.add('nopin');
