@@ -213,12 +213,14 @@ function dock() {
     : `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="stat">📊 Как я иду?</button><button class="c" data-b="how">🔍 Где клиенты?</button><button class="c" data-b="end">🏁 Итоги сейчас</button><button class="c" data-b="reset">🔄 Начать заново</button>${S.rt ? '<button class="c" data-b="skip" style="grid-column:1/-1">⏩ Перемотать до следующего события</button>' : ''}</div></div>`;
   else if (c.type === 'mychannel' && (S.chan.pq || 0) < PACK.length) { const q = PACK[S.chan.pq || 0]; S.chan.pq = S.chan.pq || 0;
     kb = `<div class="kb"><div class="lb">Оформление канала ${S.chan.pq + 1} из ${PACK.length}. ${q[0]}</div>${q[1].map((o, i) => `<button data-k="${i}">${esc(fill(o.replace('{me}', S.me ? S.me.name : 'Я')))}</button>`).join('')}</div>`; }
-  else if (c.type === 'mychannel' && S.chan.askLink) kb = `<div class="kb"><div class="lb">Подходит и закрытый канал. Перешли 3–5 своих постов в бот игры, потом нажми «Загрузить». Открытый канал можно подключить ссылкой в поле ниже</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="bot">1. Открыть бот</button><button class="c" data-p="fwd">2. Загрузить посты</button></div><button class="c" data-p="link">‹ Назад к темам</button></div>`;
+  else if (c.type === 'mychannel' && S.chan.askLink) kb = `<div class="kb"><div class="lb">Подходит и закрытый канал. Перешли 3–5 своих постов в бот игры, потом нажми «Загрузить». Открытый канал можно подключить ссылкой в поле ниже</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="bot">1. Открыть бот</button><button class="c" data-p="fwd">2. Загрузить посты</button></div><button class="c" data-p="link">‹ Назад</button></div>`;
+  else if (c.type === 'mychannel' && !S.chan.kbOpen) kb = `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="open">✍️ Новый пост</button><button class="c" data-p="menu">⋯ Канал</button></div></div>`;
+  else if (c.type === 'mychannel' && S.chan.kbOpen === 'menu') kb = `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="check">🔍 Проверь канал</button><button class="c" data-p="link">${S.chan.real ? '🔗 Сменить канал' : '🔗 Мой настоящий канал'}</button></div><button class="c" data-p="close">Свернуть ▾</button></div>`;
   else if (c.type === 'mychannel') { const n = (S.chan.pd[day()] || 0), dn = S.chan.done || {};
     const btn = t => `<button data-p="${t[0]}">${dn[t[0]] ? '✓ ' : ''}${t[2]}</button>`;
-    kb = n >= 2 ? `<div class="kb"><div class="lb">Сегодня уже ${n} поста. Новый пост можно завтра 🙂</div><button class="c" data-p="check">🔍 Проверь свой канал</button></div>` : !S.chan.more
-      ? `<div class="kb"><div class="lb">Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="check">🔍 Проверь канал</button><button class="c" data-p="link">${S.chan.real ? '🔗 Сменить канал' : '🔗 Мой настоящий канал'}</button></div></div>`
-      : `<div class="kb"><div class="lb">Темы для постов</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="more">‹ Золотая девятка</button>${TOPICS.filter(t => !t[1]).map(btn).join('')}</div></div>`; }
+    kb = n >= 2 ? `<div class="kb"><div class="lb">Сегодня уже ${n} поста. Новый пост можно завтра 🙂</div><button class="c" data-p="close">Свернуть ▾</button></div>` : !S.chan.more
+      ? `<div class="kb"><div class="lb">Золотая девятка 🥇 Без нее подписчики не покупают</div><div class="row3" style="grid-template-columns:1fr 1fr">${TOPICS.filter(t => t[1]).map(btn).join('')}<button class="c" data-p="more">Еще 24 темы ›</button></div><button class="c" data-p="close">Свернуть ▾</button></div>`
+      : `<div class="kb"><div class="lb">Темы для постов</div><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-p="more">‹ Золотая девятка</button>${TOPICS.filter(t => !t[1]).map(btn).join('')}</div><button class="c" data-p="close">Свернуть ▾</button></div>`; }
   else if (c.type === 'ads' && S.g) { if (S.ad && S.ad.st > 1 && !['tg', 'seed'].includes(S.ad.pl)) S.ad = {st: 0}; const a = S.ad || {st: 0};
     kb = !a.st ? `<div class="kb"><button class="c" data-a="start">🚀 Создать рекламу</button></div>` : a.st === 5 ? ''
       : a.st === 1 ? `<div class="kb"><div class="lb">Где показывать</div>${AD.pl.map((p, i) => `<button data-a="${i}"><b>${p[1]}</b><br><small>${p[2]}</small></button>`).join('')}</div>`
@@ -249,10 +251,13 @@ function dock() {
     }
     if (x.dataset.k != null) return packStep(+x.dataset.k);
     if (x.dataset.a != null) return adStep(x.dataset.a);
+    if (x.dataset.p === 'open') { S.chan.kbOpen = true; return dock(); }
+    if (x.dataset.p === 'menu') { S.chan.kbOpen = 'menu'; return dock(); }
+    if (x.dataset.p === 'close') { S.chan.kbOpen = false; S.chan.more = false; return dock(); }
     if (x.dataset.p === 'bot') return openSimBot();
     if (x.dataset.p === 'fwd') return loadFromBot();
-    if (x.dataset.p === 'link') { S.chan.askLink = !S.chan.askLink; return dock(); }
-    if (x.dataset.p === 'check') return checkChan();
+    if (x.dataset.p === 'link') { S.chan.askLink = !S.chan.askLink; S.chan.kbOpen = false; return dock(); }
+    if (x.dataset.p === 'check') { S.chan.kbOpen = false; return checkChan(); }
     if (x.dataset.p === 'more') { S.chan.more = !S.chan.more; return dock(); }
     if (x.dataset.p) return post(x.dataset.p);
     bot(x.dataset.b);
@@ -572,7 +577,7 @@ function post(k) {
   } else if (Math.random() < (t[4] * (repeat ? .5 : 1) + Math.min(.2, ch.warm * .015)) * pm) leads = 1;
   for (let i = 0; i < leads; i++) schedule(S.min + ri(60, 300) + i * 120, 'sub');
   if (gold === 8 && !ch.goldTold) { ch.goldTold = 1; setTimeout(() => say('mentor', [{k: 'in', t: 'Машаллах! Ты закрыл{pa} всю золотую девятку 🥇 Теперь подписчики тебя знают и доверяют. Самое время для поста о продукте.'}]), 1800); }
-  setTimeout(() => toast(`+${grow} подписчиков · всего ${ch.subs}`), 900);
+  setTimeout(() => toast(`+${grow} подписчиков · всего ${ch.subs}`), 900); ch.kbOpen = false; ch.more = false;
   save(); if (open === 'mych') dock();
 }
 function bot(b) {
