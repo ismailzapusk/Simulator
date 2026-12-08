@@ -36,7 +36,7 @@ const SV = {cm: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 let C, M, S = null, busy = false, open = null, live = 0, audio;
 const g = () => S?.g || 'f';
 const fill0 = (s, ex = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => ex[k] ?? (k === 'prof' ? (S.prof || 'продвижение в Телеграме') : TOK[g()][k]) ?? '');
-const fill = (s, ex) => { const r = fill0(s, ex); if (g() !== 'm') return r; const t = r.replace(/ ?(🤍|❤️|💖|😘|🥰|💕|💞|🌹|🌸|🌷|🥹|😍)/g, ''); return t.trim() || (r.trim() ? '👍' : r); };
+const fill = (s, ex) => { const r = fill0(s, ex); if (g() !== 'm') return r; const t = r.replace(/ ?(🤍|❤️|💖|😘|🥰|💕|💞|🌹|🌸|🌷|🥹|😍)/g, ''); const u = t.replace(/(^|\|\|)([а-яё])/g, (m, x, y) => x + y.toUpperCase()); return u.trim() || (r.trim() ? '👍' : r); };
 const ic = n => U(M.ic[g()][n] || M.ic.f[n]);
 const realMin = () => Math.floor((Date.now() - S.d0) / 60000) + (S.skew || 0);
 const day = () => Math.floor(S.min / 1440) + 1;
