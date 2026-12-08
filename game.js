@@ -35,7 +35,7 @@ const SV = {cm: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 
 let C, M, S = null, busy = false, open = null, live = 0, audio;
 const g = () => S?.g || 'f';
-const fill = (s, ex = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => ex[k] ?? TOK[g()][k] ?? '');
+const fill = (s, ex = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => ex[k] ?? (k === 'prof' ? (S.prof || 'продвижение в Телеграме') : TOK[g()][k]) ?? '');
 const ic = n => U(M.ic[g()][n] || M.ic.f[n]);
 const realMin = () => Math.floor((Date.now() - S.d0) / 60000) + (S.skew || 0);
 const day = () => Math.floor(S.min / 1440) + 1;
@@ -72,7 +72,7 @@ function pickSit(slot, path, nid) {
 }
 const sit = id => C.situations.find(s => s.id === id);
 const niche = id => C.niches.find(n => n.id === id);
-function ex(c) { const n = niche(c.niche || S.niche0) || C.niches[0]; return {name: c.name, friend: c.friend || 'Амина', biz: n.biz, niche: n.title.toLowerCase(), pain: n.pain, flaw: n.flaw, wrongflaw: n.wrongflaw, loss: n.loss, thing: n.thing, who: fill(n.who), price: rub(n.budget), price_n: n.budget.toLocaleString('ru-RU')}; }
+function ex(c) { const n = niche(c.niche || S.niche0) || C.niches[0]; return {me: (S.me && S.me.name) || '', name: c.name, friend: c.friend || 'Амина', biz: n.biz, niche: n.title.toLowerCase(), pain: n.pain, flaw: n.flaw, wrongflaw: n.wrongflaw, loss: n.loss, thing: n.thing, who: fill(n.who), price: rub(n.budget), price_n: n.budget.toLocaleString('ru-RU')}; }
 const scale = (c, v) => v ? Math.round(v * niche(c.niche).budget / 25000 / 500) * 500 : 0;
 function schedule(at, fn, a = {}) { if (S.rt && at % 1440 < 8 * 60 && !['gm', 'morning', 'cmt'].includes(fn)) at = at - at % 1440 + 8 * 60 + ri(10, 180); S.q.push({at, fn, a}); S.q.sort((x, y) => x.at - y.at); }
 
@@ -220,7 +220,7 @@ function dock() {
     $('wr').onclick = () => writeAdmin(c.niche); pad(); return;
   }
   let kb = '';
-  if (c.type === 'mentor' && !S.me) kb = '';
+  if (c.type === 'mentor' && (!S.me || S.profAsk)) kb = '';
   else if (c.type === 'mentor') kb = !S.g ? `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="f">Я сестра 🧕</button><button class="c" data-b="m">Я брат 🧔</button></div></div>`
     : S.done ? `<div class="kb"><button class="c" data-b="res">🏁 Открыть итоги</button><button class="c" data-b="reset">🔄 Начать заново</button></div>`
     : `<div class="kb"><div class="row3" style="grid-template-columns:1fr 1fr"><button class="c" data-b="stat">📊 Как я иду?</button><button class="c" data-b="how">🔍 Где клиенты?</button><button class="c" data-b="end">🏁 Итоги сейчас</button><button class="c" data-b="reset">🔄 Начать заново</button>${S.rt ? '<button class="c" data-b="skip" style="grid-column:1/-1">⏩ Перемотать до следующего события</button>' : ''}</div></div>`;
@@ -247,8 +247,8 @@ function dock() {
     c._opts = opts;
     kb = `<div class="kb"><div class="lb">Черновики. Выбери или напиши свой ответ</div>${opts.map((a, k) => `<button data-o="${k}">${esc(fill(a.text, ex(c)))}</button>`).join('')}</div>`;
   }
-  const canType = (c.type === 'client' && c.pend && !busy) || (c.type === 'mentor' && !S.me) || (c.type === 'mychannel' && (S.chan.askLink || S.chan.writing));
-  b.innerHTML = kb + `<div class="ibar"><div class="fld pillb"><button class="ib" id="emoB" aria-label="Эмодзи">${SV.smile}</button><textarea id="ta" rows="1" placeholder="${c.type === 'mentor' && !S.me ? 'Твое имя' : c.type === 'mychannel' && S.chan.askLink ? 't.me/имя_канала' : c.type === 'mychannel' && S.chan.writing ? 'Текст поста' : 'Сообщение'}" aria-label="Сообщение" ${canType ? '' : 'readonly'}></textarea><button class="ib" id="clipB" aria-label="Прикрепить">${SV.clip}</button></div><button class="mic" id="mic" aria-label="Отправить">${SV.mic}</button></div>`;
+  const canType = (c.type === 'client' && c.pend && !busy) || (c.type === 'mentor' && (!S.me || S.profAsk)) || (c.type === 'mychannel' && (S.chan.askLink || S.chan.writing));
+  b.innerHTML = kb + `<div class="ibar"><div class="fld pillb"><button class="ib" id="emoB" aria-label="Эмодзи">${SV.smile}</button><textarea id="ta" rows="1" placeholder="${c.type === 'mentor' && !S.me ? 'Твое имя' : c.type === 'mentor' && S.profAsk ? 'Твое направление' : c.type === 'mychannel' && S.chan.askLink ? 't.me/имя_канала' : c.type === 'mychannel' && S.chan.writing ? 'Текст поста' : 'Сообщение'}" aria-label="Сообщение" ${canType ? '' : 'readonly'}></textarea><button class="ib" id="clipB" aria-label="Прикрепить">${SV.clip}</button></div><button class="mic" id="mic" aria-label="Отправить">${SV.mic}</button></div>`;
   $('emoB').onclick = emoPanel; $('clipB').onclick = clipMenu; if (replyTo) setReply(replyTo); setTimeout(downUpd, 50);
   $('ta').onclick = () => { if ($('ta').readOnly) toast(c.type === 'client' ? 'Клиент еще не ответил. Подожди или займись другими чатами' : c.type === 'mentor' || c.type === 'ads' ? 'Это бот. Пользуйся кнопками выше' : c.type === 'mychannel' ? 'Выбери, какой пост опубликовать' : ''); };
   pad();
@@ -282,7 +282,7 @@ function dock() {
   mic.onclick = () => {
     if (!canType) return toast('Голосовые в симуляторе недоступны. Пиши текстом');
     if (c.type === 'mychannel') return S.chan.writing ? myPost(ta.value) : connectReal(ta.value);
-    if (c.type === 'mentor') { const v = ta.value.trim().replace(/\s+/g, ' ').slice(0, 30); if (v.length < 2) return toast('Напиши имя'); return setName(v); }
+    if (c.type === 'mentor') { const v = ta.value.trim().replace(/\s+/g, ' ').slice(0, S.me ? 60 : 30); if (v.length < 2) return toast(S.me ? 'Напиши свое направление' : 'Напиши имя'); return S.me ? setProf(v) : setName(v); }
     clearInterval(typer);
     if (chosen) return answer(c.id, chosen);
     const v = ta.value.trim(); if (v.length > 2) compare(c.id, v); else toast('Выбери черновик или напиши свой ответ');
@@ -616,13 +616,10 @@ function post(k) {
 function bot(b) {
   if (b === 'f' || b === 'm') {
     S.g = b; document.documentElement.classList.toggle('m', b === 'm');
+    S.profAsk = true;
     say('mentor', [{k: 'out', t: b === 'f' ? 'Я сестра 🧕' : 'Я брат 🧔', read: true},
-      {k: 'in', t: fill('Отлично! Ты специалист по продвижению в Телеграме.\n\nЦена твоей работы зависит от бизнеса. Маленький магазин или мастер заплатит около 10 000 ₽, школа или эксперт 20 000 ₽ до 30 000 ₽, недвижимость и хадж туры до 50 000 ₽. Но чем крупнее бизнес, тем дольше и сложнее разговор.')},
-      {k: 'in', t: 'И у каждой ниши свои возражения 🙂 Школы думают сезонами, магазины считают наценку, фонды просят бесплатно, недвижимость решает неделями.'},
-      {k: 'in', t: fill(`Задача на ${DAYS} дней: заработать ${rub(GOAL)} и не выгореть 💪\n\n1. Найди клиентов сам{pa}. Нажми поиск в списке чатов, открой каналы бизнесов, посмотри посты и напиши администратору.\n2. После первой продажи тебя начнут рекомендовать.\n3. Когда заработаешь ${rub(ADS_PRICE)}, сможешь запустить рекламу в боте «Реклама».\n\nВремя в игре идет как в жизни. Клиенты пишут в течение дня и ждут ответа несколько часов, ночью все спят. Если ждать не хочется, у меня есть кнопка «Перемотать».\n\nДеньги, доверие и силы видны в закрепе сверху. Я буду присылать разборы твоих ответов. Удачи, бисмиллях!`)}], {quiet: true});
-    say('ads', [{k: 'in', t: `Здесь настраивается реклама в Телеграме. Выбираешь, где показывать, кому, бюджет и текст. Бюджет от ${rub(AD.b[0])}.`}], {quiet: true}); S.chats.ads.unread = 0;
-    schedule(11 * 60 + 30, 'nudge'); schedule(1440 + 12 * 60 + 20, 'pity');
-    setTimeout(() => { pinbar(); dock(); }, 300); return;
+      {k: 'in', t: 'Какое у тебя направление? Напиши своими словами внизу. Например ведение каналов, таргет, тексты, монтаж роликов, сайты и боты, AI-контент.'}]);
+    setTimeout(() => { if (open === 'mentor') dock(); }, 300); save(); return;
   }
   if (b === 'stat') return say('mentor', [{k: 'out', t: '📊 Как я иду?', read: true}, {k: 'in', t: `День ${day()} из ${DAYS}, ${now()}.\nЗаработано ${rub(S.money)} из ${rub(GOAL)}.\nПродаж ${S.sales}, потеряно клиентов ${S.lost}.\nДоверие ${S.trust}%, силы ${S.energy}%.\nСильных ответов ${S.picks.filter(p => p.best).length} из ${S.picks.length}.`}]);
   if (b === 'how') return say('mentor', [{k: 'out', t: '🔍 Где клиенты?', read: true}, {k: 'in', t: fill(`Сейчас у тебя открыто: поиск каналов${S.ref ? ', рекомендации' : ''}${S.adsOn ? ', реклама' : ''}.\n${!S.ref ? 'Рекомендации откроются после первой продажи.\n' : ''}${S.money < ADS_PRICE && !S.adsOn ? `Реклама откроется, когда заработаешь ${rub(ADS_PRICE)}.` : 'Можешь запустить рекламу в боте «Реклама».'}`)}]);
@@ -1001,7 +998,7 @@ function writeAdmin(nid) {
   const s = pickSit('open', 'cold');
   if (s.client_message) {
     c.pend = null; openChat(c.id);
-    say(c.id, [{k: 'out', t: 'Ассаляму алейкум! Подскажите, с кем можно обсудить продвижение канала?', read: true}]);
+    say(c.id, [{k: 'out', t: 'Ассаляму алейкум! Подскажите, с кем можно обсудить сотрудничество?', read: true}]);
     setTimeout(() => deliver(c.id, s), 900);
   } else { openChat(c.id); deliver(c.id, s); }
   advance(10);
@@ -1073,7 +1070,7 @@ function sendSticker(t) {
     if (open === c.id) pinbar(); save();
   }, 1400);
 }
-const ATT = {case: ['📊', 'Кейс', 'Кейс. 340 подписчиков для школы за месяц.pdf'], price: ['💰', 'Прайс', 'Прайс на продвижение.pdf'], rev: ['⭐', 'Отзыв', 'Отзыв клиента.jpg'], free: ['🎁', 'Чек-лист', 'Чек-лист «10 ошибок канала».pdf']};
+const ATT = {case: ['📊', 'Кейс', 'Кейс клиента.pdf'], price: ['💰', 'Прайс', 'Прайс.pdf'], rev: ['⭐', 'Отзыв', 'Отзыв клиента.jpg'], free: ['🎁', 'Чек-лист', 'Чек-лист «10 ошибок канала».pdf']};
 function clipMenu() {
   const c = S.chats[open];
   if (!c || c.type !== 'client' || !c.dlg) return toast('Файлы можно отправлять клиентам в диалоге');
@@ -1113,6 +1110,20 @@ function menu() {
   };
   $('app').appendChild(m);
   setTimeout(() => document.addEventListener('click', function h(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', h); } }), 0);
+}
+function setProf(v) {
+  S.prof = v.charAt(0).toLowerCase() === v.charAt(0) || /^[A-ZА-Я]{2,}/.test(v) ? v : v.charAt(0).toLowerCase() + v.slice(1); S.profAsk = false;
+  say('mentor', [{k: 'out', t: v, read: true}]);
+  intro();
+}
+function intro() {
+    say('mentor', [
+      {k: 'in', t: fill(`Отлично, направление «${S.prof}» 👍 Клиентов будешь искать среди бизнесов в Телеграме.\n\nЦена твоей работы зависит от бизнеса. Маленький магазин или мастер заплатит около 10 000 ₽, школа или эксперт 20 000 ₽ до 30 000 ₽, недвижимость и хадж туры до 50 000 ₽. Но чем крупнее бизнес, тем дольше и сложнее разговор.`)},
+      {k: 'in', t: 'И у каждой ниши свои возражения 🙂 Школы думают сезонами, магазины считают наценку, фонды просят бесплатно, недвижимость решает неделями.'},
+      {k: 'in', t: fill(`Задача на ${DAYS} дней: заработать ${rub(GOAL)} и не выгореть 💪\n\n1. Найди клиентов сам{pa}. Нажми поиск в списке чатов, открой каналы бизнесов, посмотри посты и напиши администратору.\n2. После первой продажи тебя начнут рекомендовать.\n3. Когда заработаешь ${rub(ADS_PRICE)}, сможешь запустить рекламу в боте «Реклама».\n\nВремя в игре идет как в жизни. Клиенты пишут в течение дня и ждут ответа несколько часов, ночью все спят. Если ждать не хочется, у меня есть кнопка «Перемотать».\n\nДеньги, доверие и силы видны в закрепе сверху. Я буду присылать разборы твоих ответов. Удачи, бисмиллях!`)}], {quiet: true});
+    say('ads', [{k: 'in', t: `Здесь настраивается реклама в Телеграме. Выбираешь, где показывать, кому, бюджет и текст. Бюджет от ${rub(AD.b[0])}.`}], {quiet: true}); S.chats.ads.unread = 0;
+    schedule(11 * 60 + 30, 'nudge'); schedule(1440 + 12 * 60 + 20, 'pity');
+    setTimeout(() => { pinbar(); dock(); }, 300); save();
 }
 function setName(v) {
   S.me = {name: cap(v)};
