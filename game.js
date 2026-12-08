@@ -64,9 +64,26 @@ function touch(id) { S.chats[id].last = S.min; S.order = [id, ...S.order.filter(
 const NG = {f: ['auto', 'renovation', 'cargo'], m: ['women_coach', 'brows', 'fitness', 'driving', 'abayas']};
 const nichesG = () => C.niches.filter(n => !NG[g() || 'f'].includes(n.id));
 function newName() { const n = rnd(NAMES[g()].filter(x => !S.names.includes(x))) || rnd(NAMES[g()]); S.names.push(n); return n; }
+function track() {
+  const p = ' ' + (S.prof || '').toLowerCase() + ' ';
+  if (/сайт|бот|лендинг|разраб|мини.?апп|приложен|вайб.?код|программ|автоматиз|веб|web/.test(p)) return 'web';
+  if (/монтаж|рилс|видео|ролик|съ[её]м|reels|клип/.test(p)) return 'video';
+  if (/копирайт|текст|сторител|редакт|пост[ыа ]/.test(p)) return 'text';
+  if (/[^a-z]ai[^a-z]|[^а-яё]ии[^а-яё]|нейро|генерац|креатор|продюсер|промпт|midjourney/.test(p)) return 'ai';
+  return 'promo';
+}
 function pickSit(slot, path, nid) {
-  let pool = C.situations.filter(s => s.slot === slot && (s.gender === 'any' || s.gender === g()) && (!path || s.path === path));
-  if (slot === 'niche' && nid) { const n = niche(nid), sp = pool.filter(s => s.nids && s.nids.includes(nid)), gen = pool.filter(s => s.grp === n.grp && !s.nids); pool = sp.length && (Math.random() < .6 || !gen.length) ? sp : gen.length ? gen : sp; }
+  const T = track(), ok = s => !s.tracks || s.tracks.includes(T);
+  const base = C.situations.filter(s => s.slot === slot && (s.gender === 'any' || s.gender === g()) && ok(s));
+  let pool = base.filter(s => !path || s.path === path);
+  const own = T === 'promo' ? [] : pool.filter(s => s.tracks && (slot !== 'niche' || !s.nids));
+  if (slot === 'niche' && nid) {
+    const n = niche(nid), sp = pool.filter(s => s.nids && s.nids.includes(nid)), gen = pool.filter(s => s.grp === n.grp && !s.nids);
+    pool = own.length && (Math.random() < .6 || !(sp.length || gen.length)) ? own : sp.length && (Math.random() < .6 || !gen.length) ? sp : gen.length ? gen : sp;
+  } else if (own.length && Math.random() < .6) pool = own;
+  if (!pool.length) pool = base.filter(s => s.path === 'any' || !path || s.path === path);
+  if (!pool.length) pool = base;
+  if (!pool.length) pool = C.situations.filter(s => s.slot === slot);
   const min = Math.min(...pool.map(s => S.used[s.id] || 0));
   const s = rnd(pool.filter(s => (S.used[s.id] || 0) === min)); S.used[s.id] = (S.used[s.id] || 0) + 1; return s;
 }
@@ -1208,7 +1225,7 @@ function bind() {
 
 }
 
-if (location.hash === '#debug') window.__sim = {adv: m => advance(m), st: () => S, sit: id => sit(id), chan: () => unlockChan(), post: k => post(k), ev: n => EV[n](), skip: () => skipTime(), ans: (id, f) => { const c = S.chats[id], x = sit(c.pend.sid).answers; return answer(id, f ? x.find(f) : x.find(y => y.is_best)); }};
+if (location.hash === '#debug') window.__sim = {adv: m => advance(m), st: () => S, sit: id => sit(id), chan: () => unlockChan(), post: k => post(k), ev: n => EV[n](), track: () => track(), pick: (a, b, c) => pickSit(a, b, c).id, skip: () => skipTime(), ans: (id, f) => { const c = S.chats[id], x = sit(c.pend.sid).answers; return answer(id, f ? x.find(f) : x.find(y => y.is_best)); }};
 const TG = window.Telegram && window.Telegram.WebApp;
 const tu = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
 const TGU = tu ? {name: tu.first_name || 'Друг', last: tu.last_name || '', username: tu.username || '', photo: tu.photo_url || '', id: tu.id} : null;
