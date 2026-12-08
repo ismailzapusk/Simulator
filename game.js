@@ -392,8 +392,9 @@ async function answer(id, a, own) {
   await waitLive(); await sleep(600);
   const outs = c.msgs.filter(m => m.k === 'out'); if (outs.length) outs[outs.length - 1].read = true;
   if (open === id) renderChat(id);
-  const rl = []; pushClient(rl, a.reaction, e);
-  if (a.sticker) rl.push({k: 'st', t: stk(a.sticker)});
+  const ghost = a.is_best && s.slot === 'open' && c.dlg && !c.dlg.done && c.dlg.path === 'cold' && !s.client_message && Math.random() < .2;
+  const rl = []; if (!ghost) pushClient(rl, a.reaction, e);
+  if (a.sticker && !ghost) rl.push({k: 'st', t: stk(a.sticker)});
   const hasText = rl.some(m => m.k === 'in');
   const R = {confident: rnd(g() === 'f' ? ['❤️', '👍', '🔥'] : ['👍', '🤝', '🔥']), rescuer: '🙏', pushy: '😐', offended: '👎'}[a.kind];
   if (hasText && R && outs.length) outs[outs.length - 1].r = R;
@@ -427,8 +428,8 @@ async function answer(id, a, own) {
     if (failSale) {
       d.done = 'lost'; S.lost++; D.l++;
       say(id, [{k: 'sys', t: 'Через пару часов'}, {k: 'in', t: rnd(['Знаете, мы все таки решили пока подождать. Спасибо вам 🙏', 'Мы посоветовались и выбрали другого специалиста, извините', 'Сейчас не лучшее время по деньгам, вернусь позже'])}, {k: 'sys', t: 'Клиент не купил. Так бывает даже после хорошего разговора'}]);
-    } else if (a.is_best && s.slot === 'open' && d.path === 'cold' && !s.client_message && Math.random() < .2) {
-      d.done = 'lost'; say(id, [{k: 'sys', t: 'Больше ответа не было. Так бывает, это не про тебя. Пиши следующим'}]);
+    } else if (ghost) {
+      d.done = 'lost'; say(id, [{k: 'sys', t: 'Сообщение прочитали, но не ответили. Так бывает, это не про тебя. Пиши следующим'}]);
     } else if (amt > 0 && a.mini && d.i + 1 < d.seq.length) {
       c.paid = (c.paid || 0) + amt; say(id, [{k: 'sys', t: `Оплата получена ✅ ${rub(amt)}. Клиент присматривается к большой услуге`}]); d.i++; schedule(S.min + ri(60, 240) * niche(c.niche).speed, 'stage', {id});
     } else if (amt > 0) {
