@@ -831,7 +831,7 @@ function ctxMenu(el, x, y) {
   const c = S.chats[open], m = c && c.msgs[+el.dataset.mi]; if (!m) return;
   document.querySelector('.cmenu')?.remove();
   const d = document.createElement('div'); d.className = 'cmenu';
-  d.innerHTML = `<div class="cbg"></div><div class="cbox" style="top:${Math.min(y, innerHeight - 230)}px"><div class="crx">${['👍', '❤️', '🔥', '🙏', '😁', '🤝'].map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
+  d.innerHTML = `<div class="cbg"></div><div class="cbox" style="top:${Math.min(y, innerHeight - 230)}px"><div class="crx">${(g() === 'f' ? ['👍', '❤️', '🔥', '🙏', '😁', '🤝'] : ['👍', '🔥', '🙏', '😁', '🤝', '💪']).map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
     <button data-a="r">↩️ Ответить</button><button data-a="c">📋 Копировать</button></div>`;
   $('app').appendChild(d); buzz(20);
   d.onclick = e => { const b = e.target.closest('button');
@@ -1060,7 +1060,8 @@ function showResult() {
 
 /* ---------- кнопки ---------- */
 function toast(t) { document.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('app').appendChild(d); setTimeout(() => d.remove(), 2600); }
-const EMO = ['🙂','😊','🤍','🙏','🤲','👍','🔥','✨','😔','🥹','😅','😌','💪','✅','📌','👇','🎁','💬','📞','⏰','🌙','☀️','❤️','🌸'];
+const EMO0 = ['🙂','😊','🤍','🙏','🤲','👍','🔥','✨','😔','🥹','😅','😌','💪','✅','📌','👇','🎁','💬','📞','⏰','🌙','☀️','❤️','🌸'];
+const EMO_M = ['🤍','🥹','❤️','🌸'];
 let emoTab = 0;
 function emoPanel() {
   let p = $('emo'); if (p) { p.remove(); pad(); return; }
@@ -1068,8 +1069,8 @@ function emoPanel() {
   p = document.createElement('div'); p.className = 'emo'; p.id = 'emo';
   const draw = () => {
     p.innerHTML = `<div class="etabs"><button class="${emoTab ? '' : 'on'}" data-t="0">Эмодзи</button><button class="${emoTab ? 'on' : ''}" data-t="1">Стикеры</button></div>` + (emoTab
-      ? `<div class="sgrid">${Object.keys(M.st[g()]).map(k => `<button data-s="${k}"><img loading="lazy" src="${stSrc(k)}" alt=""></button>`).join('')}${DOODLE.map(k => `<button data-s="d:${k}"><img loading="lazy" src="${stSrc('d:' + k)}" alt=""></button>`).join('')}${OBJ.map(k => `<button data-s="o:${k}"><img loading="lazy" src="${stSrc('o:' + k)}" alt=""></button>`).join('')}</div>`
-      : `<div class="egrid">${EMO.map(e => `<button data-e="1">${e}</button>`).join('')}</div>`);
+      ? `<div class="sgrid">${Object.keys(M.st[g()]).filter(k => g() === 'f' || k !== 'heart').map(k => `<button data-s="${k}"><img loading="lazy" src="${stSrc(k)}" alt=""></button>`).join('')}${DOODLE.filter(k => g() === 'f' || k !== 'lyublyu').map(k => `<button data-s="d:${k}"><img loading="lazy" src="${stSrc('d:' + k)}" alt=""></button>`).join('')}${OBJ.filter(k => g() === 'f' || k !== 'heart').map(k => `<button data-s="o:${k}"><img loading="lazy" src="${stSrc('o:' + k)}" alt=""></button>`).join('')}</div>`
+      : `<div class="egrid">${EMO0.filter(e => g() === 'f' || !EMO_M.includes(e)).concat(g() === 'm' ? ['🤝'] : []).map(e => `<button data-e="1">${e}</button>`).join('')}</div>`);
   };
   draw();
   p.onclick = e => { const b = e.target.closest('button'); if (!b) return;
