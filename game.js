@@ -35,7 +35,8 @@ const SV = {cm: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 
 let C, M, S = null, busy = false, open = null, live = 0, audio;
 const g = () => S?.g || 'f';
-const fill = (s, ex = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => ex[k] ?? (k === 'prof' ? (S.prof || 'продвижение в Телеграме') : TOK[g()][k]) ?? '');
+const fill0 = (s, ex = {}) => String(s ?? '').replace(/\{(\w+)\}/g, (m, k) => ex[k] ?? (k === 'prof' ? (S.prof || 'продвижение в Телеграме') : TOK[g()][k]) ?? '');
+const fill = (s, ex) => { const r = fill0(s, ex); if (g() !== 'm') return r; const t = r.replace(/ ?(🤍|❤️|💖|😘|🥰|💕|💞|🌹|🌸|🌷|🥹|😍)/g, ''); return t.trim() || (r.trim() ? '👍' : r); };
 const ic = n => U(M.ic[g()][n] || M.ic.f[n]);
 const realMin = () => Math.floor((Date.now() - S.d0) / 60000) + (S.skew || 0);
 const day = () => Math.floor(S.min / 1440) + 1;
@@ -146,7 +147,7 @@ const subs = n => (900 + hash(n.id) % 14000).toLocaleString('ru-RU');
 
 /* ---------- чат ---------- */
 const STO = {thumbs: ['o:thumbs', 'o:check', 'd:ok', 'd:daypyat'], heart: ['o:heart', 'd:lyublyu'], joy: ['o:trophy', 'o:fire', 'd:daypyat', 'd:lyublyu'], dua: ['o:lantern', 'o:moon', 'd:inshaallah'], tea: ['o:tea', 'o:coffee', 'd:chai'], angry: ['o:storm', 'd:oyvse', 'd:nutakoe'], think: ['o:question', 'o:hourglass', 'd:podumayu', 'd:posovetuyus'], money: ['o:moneybag', 'o:coin', 'd:skolko', 'd:skidka'], cry: ['o:heart_broken', 'd:dorogo'], sad: ['o:heart_broken', 'd:dorogo', 'd:nutakoe'], sleep: ['o:web', 'd:spryatalsya'], surprise: ['o:excl', 'd:skolko', 'd:ne_ponyal'], tired: ['o:batt_empty', 'd:bezsil'], no: ['o:cross', 'd:nutakoe', 'd:oyvse']};
-const stk = k => { const o = [...(STO[k] || ['o:thumbs']), ...(M.st[g()][k] ? [k, k] : [])]; return rnd(o).replace('SPOUSE', g() === 'f' ? 'muzh_podumaem' : 'zhena_ne_razreshila'); };
+const stk = k => { if (g() === 'm' && k === 'heart') k = 'thumbs'; const o = [...(STO[k] || ['o:thumbs']), ...(M.st[g()][k] ? [k, k] : [])].filter(x => g() === 'f' || !/heart$|lyublyu/.test(x)); if (g() === 'm' && k === 'thumbs') o.push('o:handshake'); return rnd(o).replace('SPOUSE', g() === 'f' ? 'muzh_podumaem' : 'zhena_ne_razreshila'); };
 const DOODLE = ['salam', 'ok', 'daypyat', 'lyublyu', 'oplata', 'alhamdu', 'inshaallah', 'juma', 'chai', 'popcorn', 'molchit', 'skrin', 'otpravil', 'otzyv', 'kruto', 'schitayu', 'ceny', 'rabotayu', 'ishu', 'sabr', 'gorit', 'bezsil', 'skolko', 'dorogo', 'skidka', 'besplatno', 'podumayu', 'posovetuyus', 'opyat_podumayu', 'opyat_skidka', 'ne_ponyal', 'nutakoe', 'oyvse', 'stesnyayus', 'spryatalsya', 'neznayu', 'tapok', 'podushka', 'venik', 'vstavay', 'komissiya', 'podskazka', 'smotri', 'ya_prodala', 'tsvety', 'semeyny', 'mozhno_kurs', 'muzh_podumaem', 'zhena_ne_razreshila'];
 const OBJ = ['thumbs', 'check', 'cross', 'heart', 'heart_broken', 'fire', 'trophy', 'rocket', 'handshake', 'coffee', 'tea', 'question', 'excl', 'hourglass', 'alarm', 'bulb', 'sun', 'storm', 'moneybag', 'coin', 'gift', 'key', 'target', 'peak', 'lantern', 'moon', 'dates', 'web'];
 const stSrc = t => U(t.startsWith('o:') ? 'st_o_' + t.slice(2) + '.webp' : t.startsWith('d:') ? 'st_d_' + g() + '_' + t.slice(2) + '.webp' : M.st[g()][t]);
@@ -394,7 +395,7 @@ async function answer(id, a, own) {
   const rl = []; pushClient(rl, a.reaction, e);
   if (a.sticker) rl.push({k: 'st', t: stk(a.sticker)});
   const hasText = rl.some(m => m.k === 'in');
-  const R = {confident: rnd(['❤️', '👍', '🔥']), rescuer: '🙏', pushy: '😐', offended: '👎'}[a.kind];
+  const R = {confident: rnd(g() === 'f' ? ['❤️', '👍', '🔥'] : ['👍', '🤝', '🔥']), rescuer: '🙏', pushy: '😐', offended: '👎'}[a.kind];
   if (hasText && R && outs.length) outs[outs.length - 1].r = R;
   if (rl.length) { say(id, rl); await waitLive(); }
   if (open === id) renderChat(id);
